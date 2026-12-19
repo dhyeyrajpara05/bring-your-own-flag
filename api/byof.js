@@ -1,5 +1,6 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   categories,
   levels,
@@ -18,7 +19,21 @@ import {
 } from "../lib/auth.js";
 import { object } from "../lib/storage.js";
 const env = process.env;
-let pool;
+let pool, ready;
+// Create the byof schema on first use, so a fresh database needs no manual step.
+// Every statement in schema.sql is idempotent. Runs once per cold start, on a
+// direct (unpooled) connection, before the pool opens.
+const setup = async () => {
+  const client = new pg.Client({
+    connectionString: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL,
+  });
+  await client.connect();
+  try {
+    await client.query(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+  } finally {
+    await client.end();
+  }
+};
 const clean = (s, max = 200) => {
   check(
     typeof s === "string" && s.length <= max,
@@ -418,6 +433,11 @@ export default async function handler(req, res) {
       403,
     );
     if (!env.DATABASE_URL) throw Error("Missing database");
+    ready ??= setup().catch((e) => {
+      ready = null;
+      throw e;
+    });
+    await ready;
     pool ??= new pg.Pool({
       connectionString: env.DATABASE_URL,
       max: 3,
