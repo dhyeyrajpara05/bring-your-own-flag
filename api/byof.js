@@ -24,7 +24,7 @@ let pool, ready;
 // Every statement in schema.sql is idempotent; it only runs when tables are missing.
 // Cheap check first: only run schema.sql when the tables are missing.
 const setup = async () => {
-  const { rows } = await pool.query("select to_regclass('byof.history') as t");
+  const { rows } = await pool.query("select to_regclass('byof.settings') as t");
   if (!rows[0].t) await pool.query(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
 };
 const clean = (s, max = 200) => {
@@ -44,6 +44,10 @@ const email = (x) => {
 };
 const editable = ["draft", "Changes requested", "Submitted"];
 export const unlocked = (now) => now >= Date.parse(opens);
+const statuses = ["draft", "Submitted", ...reviews, "Withdrawn"];
+// Effective site settings: database overrides on top of config defaults.
+const defaults = { board: "auto", opens, submissions: true, announcement: { on: false, text: "", tone: "info" }, admins: [], hidden: [] };
+const boardOpen = (cfg, now) => cfg.board === "live" || (cfg.board === "auto" && now >= Date.parse(cfg.opens));
 export function service(
   db,
   mail = sendReset,
@@ -67,17 +71,26 @@ export function service(
     );
     return secret;
   }
+  async function settings() {
+    const cfg = structuredClone(defaults);
+    for (const r of await rows("select key,value from settings")) cfg[r.key] = r.value;
+    return cfg;
+  }
   return async function run(a, b, session, ip, setCookie) {
     const prefix = env.FLAG_PREFIX || "BYOF";
+    const cfg = await settings();
     if (a === "info")
       return {
         ...(await one(
           "select count(*) as total,count(distinct data->>'category') as categories,(select count(*) from creators) as creators from challenges where status in ('Submitted','Under review','Approved','Selected')",
         )),
         prefix,
-        opens,
+        opens: cfg.opens,
+        board: cfg.board,
+        submissions: cfg.submissions,
+        announcement: cfg.announcement.on ? cfg.announcement : null,
         maxFileBytes: Number(env.MAX_FILE_BYTES || 104857600),
-        open: unlocked(clock()),
+        open: boardOpen(cfg, clock()),
       };
     if (["register", "login", "forgot", "reset"].includes(a)) {
       await limit(ip, 80);
@@ -164,7 +177,8 @@ export function service(
     if (!user && a === "me" && !session) return null;
     check(user, "Please sign in.", 401);
     const id = user.id,
-      admin = (env.ADMIN_IDS || "").split(",").includes(id);
+      root = (env.ADMIN_IDS || "").split(",").includes(id),
+      admin = root || cfg.admins.includes(id);
     if (a === "logout") {
       await rows("delete from tokens where digest=$1", [hash(session)]);
       setCookie("");
@@ -215,13 +229,17 @@ export function service(
       );
       return {};
     }
+    const board = (viewer) =>
+      rows(
+        "select owner as id,coalesce(alias,realname) as name,avatar,count(*)::int as total,count(*) filter(where status in ('Approved','Selected'))::int as approved,count(distinct data->>'category')::int as variety,owner=$1 as mine from challenges join creators on creators.id=owner where status in ('Submitted','Under review','Approved','Selected') group by owner,creators.id order by total desc,approved desc,variety desc,name",
+        [viewer],
+      );
     if (a === "leaders") {
-      check(unlocked(clock()), "The leaderboard opens on 27 December.", 403);
+      check(boardOpen(cfg, clock()) || admin, "The leaderboard isn’t open yet.", 403);
       return {
-        list: await rows(
-          "select coalesce(alias,realname) as name,avatar,count(*)::int as total,count(*) filter(where status in ('Approved','Selected'))::int as approved,count(distinct data->>'category')::int as variety,owner=$1 as mine from challenges join creators on creators.id=owner where status in ('Submitted','Under review','Approved','Selected') group by owner,creators.id order by total desc,approved desc,variety desc,name",
-          [id],
-        ),
+        list: (await board(id))
+          .filter((u) => !cfg.hidden.includes(u.id))
+          .map(({ id: _, ...u }) => u),
       };
     }
     if (a === "admin") {
@@ -235,7 +253,96 @@ export function service(
         ),
       };
     }
+    /* ---------- organiser control room ---------- */
+    if (["control", "setting", "role", "hide", "kick", "purge", "force"].includes(a)) {
+      check(admin, "Organisers only", 403);
+      const audit = (what, target = null) =>
+        rows("insert into history(challenge,actor,action) values($1,$2,$3)", [target, id, "control: " + what]);
+      if (a === "control")
+        return {
+          cfg,
+          root: (env.ADMIN_IDS || "").split(",").filter(Boolean),
+          people: await rows(
+            "select c.id,c.realname,c.alias,c.deakin,c.personal,c.avatar,c.created,(select count(*)::int from challenges where owner=c.id) as entries,(select count(*)::int from tokens where owner=c.id and purpose='session' and expires>now()) as sessions from creators c order by created desc",
+          ),
+          list: await rows(
+            "select c.id,c.owner,c.status,c.data->>'title' as title,c.data->>'category' as category,c.data->>'level' as level,c.revision,c.updated,c.feedback,coalesce(p.alias,p.realname) as creator from challenges c left join creators p on p.id=c.owner order by c.updated desc",
+          ),
+          board: (await board(id)).map((u) => ({ ...u, hidden: cfg.hidden.includes(u.id) })),
+          open: boardOpen(cfg, clock()),
+        };
+      if (a === "setting") {
+        const key = b.key;
+        let value = b.value;
+        if (key === "board") check(["auto", "live", "locked"].includes(value), "Pick auto, live or locked.");
+        else if (key === "opens") {
+          check(typeof value === "string" && !isNaN(Date.parse(value)), "Pick a valid date and time.");
+          value = new Date(Date.parse(value)).toISOString();
+        } else if (key === "submissions") check(typeof value === "boolean");
+        else if (key === "announcement")
+          value = {
+            on: !!value?.on,
+            text: clean(String(value?.text ?? ""), 280),
+            tone: ["info", "hype", "warn"].includes(value?.tone) ? value.tone : "info",
+          };
+        else check(false, "Unknown setting.");
+        await rows(
+          "insert into settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated=now()",
+          [key, JSON.stringify(value)],
+        );
+        await audit(key + " = " + JSON.stringify(value).slice(0, 200));
+        return { cfg: { ...cfg, [key]: value } };
+      }
+      const who = a === "purge" || a === "force" ? null : await one("select id,realname from creators where id=$1", [clean(b.user)]);
+      if (a === "role") {
+        check(who, "Unknown creator.");
+        check(!(env.ADMIN_IDS || "").split(",").includes(who.id), "Root organisers are set in Vercel (ADMIN_IDS) and can’t be changed here.");
+        const list = cfg.admins.filter((x) => x !== who.id).concat(b.admin ? [who.id] : []);
+        await rows("insert into settings(key,value) values('admins',$1) on conflict(key) do update set value=excluded.value,updated=now()", [JSON.stringify(list)]);
+        await audit((b.admin ? "promote " : "demote ") + who.id);
+        return {};
+      }
+      if (a === "hide") {
+        check(who, "Unknown creator.");
+        const list = cfg.hidden.filter((x) => x !== who.id).concat(b.hidden ? [who.id] : []);
+        await rows("insert into settings(key,value) values('hidden',$1) on conflict(key) do update set value=excluded.value,updated=now()", [JSON.stringify(list)]);
+        await audit((b.hidden ? "hide " : "show ") + who.id);
+        return {};
+      }
+      if (a === "kick") {
+        check(who, "Unknown creator.");
+        await rows("delete from tokens where owner=$1 and purpose='session' and digest<>$2", [who.id, hash(session)]);
+        await audit("sign out " + who.id);
+        return {};
+      }
+      const c = await one("select * from challenges where id=$1", [clean(b.id)]);
+      check(c, "Challenge not found.");
+      if (a === "purge") {
+        check(b.confirm === c.id, "Confirm the deletion.");
+        await rows("update files set removed=true where challenge=$1", [c.id]);
+        await rows("delete from history where challenge=$1", [c.id]);
+        await rows("delete from files where challenge=$1", [c.id]);
+        await rows("delete from challenges where id=$1", [c.id]);
+        await audit("delete challenge " + c.id + " " + JSON.stringify(c.data?.title ?? ""));
+        return {};
+      }
+      // force: organiser edits any field and sets any status, bypassing creator locks
+      check(statuses.includes(b.status), "Unknown status.");
+      const data = {};
+      for (const key of ["title", "category", "level", "description", "link", "setup", "flag", "solution", "hints", "notes", "tested"])
+        data[key] = clean(b.data?.[key] ?? c.data?.[key] ?? "", key === "title" ? 120 : 20000);
+      if (data.category) check(categories.includes(data.category), "Unknown category.");
+      if (data.level) check(levels.includes(data.level), "Unknown difficulty.");
+      if (data.link) check(/^https?:\/\/[^\s]+$/i.test(data.link), "Check the URL.");
+      const changed = await one(
+        "with changed as (update challenges set data=$1,status=$2,feedback=$3,revision=revision+1,updated=now() where id=$4 and revision=$5 returning revision), audit as (insert into history(challenge,actor,action,previous) select $4,$6,$7,$8 from changed) select revision from changed",
+        [JSON.stringify(data), b.status, clean(b.feedback ?? c.feedback ?? "", 4000), c.id, b.revision, id, b.status === c.status ? "Edited by organiser" : b.status, JSON.stringify(c)],
+      );
+      check(changed, "This entry changed. Reopen it to continue.", 409);
+      return changed;
+    }
     if (a === "new") {
+      check(cfg.submissions || admin, "Submissions are closed right now.", 403);
       await limit("new" + id, 100);
       const cid = randomUUID();
       await rows("insert into challenges(id,owner,data) values($1,$2,'{}')", [
@@ -246,7 +353,7 @@ export function service(
     }
     const c = await one("select * from challenges where id=$1", [clean(b.id)]);
     check(
-      c && (c.owner === id || (admin && c.status !== "draft")),
+      c && (c.owner === id || admin),
       "Challenge unavailable.",
       403,
     );
@@ -331,6 +438,7 @@ export function service(
               key === "title" ? 120 : 20000,
             );
           if (b.submit) {
+            check(cfg.submissions || admin, "Submissions are closed right now.", 403);
             check(
               data.tested === "on" &&
                 data.title &&

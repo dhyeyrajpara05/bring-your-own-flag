@@ -21,3 +21,5 @@ create table if not exists files (
  id uuid primary key, challenge uuid references challenges, filename text, scope text, size bigint, checksum text, ready boolean default false, removed boolean default false, created timestamptz default now()
 );
 create table if not exists history (challenge uuid, actor uuid, action text, previous jsonb, created timestamptz default now());
+-- Site-wide switches managed from the organiser control room (leaderboard mode, opening time, submissions, announcement, organisers, hidden creators).
+create table if not exists settings (key text primary key, value jsonb not null, updated timestamptz default now());

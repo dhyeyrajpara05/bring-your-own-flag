@@ -1,4 +1,5 @@
 import { categories, levels, scopes, reviews, opens } from "./config.js";
+const allStatuses = ["draft", "Submitted", ...reviews, "Withdrawn"];
 import { confetti, sparkle, countUp, stagger, reveal, loading, ask, stamp, tilt } from "./fx.js";
 import "./robot.js";
 const $ = (s, root = document) => root.querySelector(s),
@@ -117,7 +118,7 @@ function countdown(el) {
   const parts = (s) => [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
   let shown;
   const tick = () => {
-    const s = Math.max(0, Math.ceil((Date.parse(opens) - Date.now()) / 1000)),
+    const s = Math.max(0, Math.ceil((Date.parse(info.opens) - Date.now()) / 1000)),
       v = parts(s);
     if (!shown) {
       el.innerHTML = cards(v.map((n, i) => [i ? String(n).padStart(2, "0") : n, ["days", "hours", "mins", "secs"][i]]));
@@ -135,7 +136,7 @@ function countdown(el) {
   };
   tick();
   clock = setInterval(() => {
-    if (!tick()) route();
+    if (!tick() && info.board === "auto") route();
   }, 1000);
 }
 function counters(root) {
@@ -216,11 +217,13 @@ function home() {
     "</div>" +
     (info.open
       ? '<div class="actions">' + btn(me ? "leaders" : "login", "See the leaderboard →") + "</div>"
-      : '<h2>Leaderboard unlocks in ⏳</h2><div id="timer"></div>') +
+      : info.board === "locked"
+        ? '<h2>Leaderboard locked 🔒</h2><p>Organisers will open it soon.</p>'
+        : '<h2>Leaderboard unlocks in ⏳</h2><div id="timer"></div>') +
     '<div class="marquee"><div>' +
     (categories.join(" ✦ ") + " ✦ ").repeat(2) +
     "</div></div>";
-  if (!info.open) countdown($("#timer"));
+  if (!info.open && $("#timer")) countdown($("#timer"));
 }
 
 function auth(page, secret) {
@@ -424,8 +427,14 @@ function dashboard() {
 async function leaders() {
   if (!info.open) {
     main.innerHTML =
-      '<span class="stamp">Under wraps 🤫</span><h2>Leaderboard locked. <span class="lock" aria-hidden="true">🔒</span></h2><p>Keep building. Every eligible submission counts from day one.</p><h3>27 December 2026 · 12 AM IST</h3><div id="timer"></div>';
-    countdown($("#timer"));
+      '<span class="stamp">Under wraps 🤫</span><h2>Leaderboard locked. <span class="lock" aria-hidden="true">🔒</span></h2><p>Keep building. Every eligible submission counts from day one.</p><h3 id="when"></h3><div id="timer"></div>';
+    if (info.board === "locked") {
+      $("#when").textContent = "Organisers will open it soon. Stay tuned.";
+      $("#timer").remove();
+    } else {
+      $("#when").textContent = when(info.opens);
+      countdown($("#timer"));
+    }
     return;
   }
   const { list } = await api("leaders");
@@ -941,13 +950,14 @@ async function render() {
   me = i.status === "fulfilled" && m.status === "fulfilled" ? m.value : null;
   const navLink = (p, label, cls = "") => link(p, label, (p === (page || "home") ? "active " : "") + cls);
   nav.innerHTML = me
-    ? navLink("dashboard", "Dashboard") + navLink("guide", "Guide") + navLink("leaders", "Leaderboard") + (me.admin ? navLink("admin", "Review") : "") + navLink("profile", pic(me.user, "tiny") + " " + identity(me.user), "who") + link("logout", "Sign out")
+    ? navLink("dashboard", "Dashboard") + navLink("guide", "Guide") + navLink("leaders", "Leaderboard") + (me.admin ? navLink("admin", "Review") + navLink("control", "Control") : "") + navLink("profile", pic(me.user, "tiny") + " " + identity(me.user), "who") + link("logout", "Sign out")
     : navLink("guide", "Guide") + navLink("login", "Sign in") + btn("register", "Join BYOF");
   if (!info.open) {
-    const s = Math.max(0, (Date.parse(opens) - Date.now()) / 1000);
-    nav.insertAdjacentHTML("afterbegin", '<a class="soon" href="#leaders" title="Leaderboard unlocks 27 Dec"><i></i>Board opens in ' + (s > 86400 ? Math.ceil(s / 86400) + "d" : Math.ceil(s / 3600) + "h") + "</a>");
+    const s = Math.max(0, (Date.parse(info.opens) - Date.now()) / 1000);
+    nav.insertAdjacentHTML("afterbegin", '<a class="soon" href="#leaders"><i></i>' + (info.board === "locked" ? "Board locked" : "Board opens in " + (s > 86400 ? Math.ceil(s / 86400) + "d" : Math.max(1, Math.ceil(s / 3600)) + "h")) + "</a>");
   } else nav.insertAdjacentHTML("afterbegin", '<a class="soon live" href="#leaders"><i></i>Board is live</a>');
   navBlob();
+  banner();
   document.body.classList.remove("menu");
   $("#menu").setAttribute("aria-expanded", "false");
   scrollTo(0, 0);
@@ -984,6 +994,7 @@ async function render() {
   if (page === "edit" || page === "review") return editor(id, page === "review");
   if (page === "leaders") return leaders();
   if (page === "admin") return admin();
+  if (page === "control") return me.admin ? control(id, location.hash.split("/")[2]) : void location.replace("#dashboard");
   if (page === "welcome" || page === "profile") return profile(page === "welcome");
   dashboard();
 }
@@ -1042,3 +1053,282 @@ addEventListener(
 addEventListener("resize", () => requestAnimationFrame(() => $(".nav-blob") && nav.onpointerleave?.()));
 window.onhashchange = start;
 start();
+
+
+/* ---------- announcement banner (set from the control room) ---------- */
+const when = (iso) =>
+  new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+function banner() {
+  let el = $("#announce");
+  const a = info.announcement;
+  if (!a?.text) return el?.remove();
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "announce";
+    el.setAttribute("role", "status");
+    el.innerHTML = '<span class="ico"></span><p></p><button type="button" class="ghost" aria-label="Hide announcement">✕</button>';
+    main.before(el);
+  }
+  const seen = "byof-hide-" + a.text.length + a.text.slice(0, 20);
+  try {
+    if (sessionStorage.getItem(seen)) return el.remove();
+  } catch {}
+  el.className = "tone-" + a.tone;
+  $(".ico", el).textContent = { info: "📣", hype: "🎉", warn: "⚠️" }[a.tone] || "📣";
+  $("p", el).textContent = a.text;
+  $("button", el).onclick = () => {
+    try {
+      sessionStorage.setItem(seen, 1);
+    } catch {}
+    el.classList.add("bye");
+    setTimeout(() => el.remove(), 300);
+  };
+}
+
+/* ---------- organiser control room ---------- */
+const toLocalInput = (iso) => {
+  const d = new Date(iso);
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+async function control(tab = "site", arg) {
+  if (tab === "edit") return controlEdit(arg);
+  const d = await api("control");
+  const tabs = { site: "🎛️ Site", board: "📡 Live scoreboard", challenges: "🚩 Challenges", people: "🧑‍💻 Creators" };
+  const boardState = d.open ? "live" : d.cfg.board === "locked" ? "locked" : "scheduled";
+  main.innerHTML =
+    '<div class="row"><div><span class="stamp">Mission control 🎛️</span><h2>Control room</h2></div><span class="state s-' + boardState + '"><i></i>Board ' + boardState + "</span></div>" +
+    cards([
+      [d.people.length, "🧑‍💻 Creators"],
+      [d.list.filter((c) => counted.includes(c.status)).length, "🚀 In play"],
+      [d.list.filter((c) => c.status === "Submitted").length, "👀 Awaiting review"],
+      [d.list.filter((c) => ["Approved", "Selected"].includes(c.status)).length, "🏆 Approved"],
+      [d.list.filter((c) => c.status === "draft").length, "📝 Drafts"],
+    ]) +
+    '<div class="chips tabs">' +
+    Object.entries(tabs).map(([k, v]) => '<a class="chip' + (k === tab ? " on" : "") + '" href="#control/' + k + '">' + v + "</a>").join("") +
+    '</div><div id="pane"></div>';
+  const pane = $("#pane");
+  const set = async (key, value, msg) => {
+    await api("setting", { key, value });
+    notify(msg, "ok");
+    route();
+  };
+  if (tab === "site") {
+    const a = d.cfg.announcement;
+    pane.innerHTML =
+      '<div class="two">' +
+      panel(
+        "Leaderboard",
+        '<p>Choose when creators can see the scoreboard.</p><div class="seg" id="mode">' +
+          [["auto", "⏰ Scheduled"], ["live", "🔴 Live now"], ["locked", "🔒 Locked"]]
+            .map(([k, l]) => '<button type="button" data-v="' + k + '" class="' + (d.cfg.board === k ? "on" : "") + '">' + l + "</button>")
+            .join("") +
+          '</div><form id="opensForm"><label>Scheduled opening (your local time)<input type="datetime-local" name="opens" required value="' + toLocalInput(d.cfg.opens) + '"></label><small>Currently ' + esc(when(d.cfg.opens)) + ". Used when the mode is Scheduled.</small>" +
+          '<div class="actions"><button>Save opening time</button></div></form>',
+      ) +
+      panel(
+        "Submissions",
+        '<p>When closed, creators can still edit drafts but can’t start or submit new challenges. Organisers are never blocked.</p><label class="switch"><input type="checkbox" id="subs"' + (d.cfg.submissions ? " checked" : "") + '><span></span><b>' + (d.cfg.submissions ? "Open for submissions" : "Closed") + "</b></label>",
+      ) +
+      panel(
+        "Announcement banner",
+        '<form id="annForm"><label>Message (shown at the top of every page)<textarea name="text" maxlength="280" placeholder="e.g. Submissions close Friday 6 PM. Get cooking! 🍳">' + esc(a.text) + '</textarea></label><div class="chips" id="tone">' +
+          [["info", "📣 Info"], ["hype", "🎉 Hype"], ["warn", "⚠️ Warning"]].map(([k, l]) => '<button type="button" class="chip' + (a.tone === k ? " on" : "") + '" data-t="' + k + '">' + l + "</button>").join("") +
+          '</div><label class="switch"><input type="checkbox" name="on"' + (a.on ? " checked" : "") + '><span></span><b>Show the banner</b></label><div class="actions"><button>Save announcement</button></div></form>',
+      ) +
+      panel(
+        "Shortcuts",
+        "<p>" + btn("admin", "📋 Review desk") + "</p><p>" + link("control/board", "Watch the live scoreboard →", "link") + "</p><p>" + link("control/challenges", "Edit any challenge →", "link") + "</p><p>" + link("control/people", "Manage organisers →", "link") + "</p>",
+      ) +
+      "</div>";
+    $("#mode").onclick = handle(async (e) => {
+      const b = e.target.closest("[data-v]");
+      if (!b || b.classList.contains("on")) return;
+      if (b.dataset.v === "live" && !(await ask("Open the leaderboard for everyone right now?", { yes: "Go live 🔴", icon: "📡" }))) return;
+      await set("board", b.dataset.v, { auto: "Leaderboard follows the schedule.", live: "Leaderboard is LIVE.", locked: "Leaderboard locked." }[b.dataset.v]);
+      if (b.dataset.v === "live") confetti(160);
+    });
+    $("#opensForm").onsubmit = handle(async () => set("opens", new Date($("#opensForm").elements.opens.value).toISOString(), "Opening time saved."));
+    $("#subs").onchange = handle(async (e) => set("submissions", e.target.checked, e.target.checked ? "Submissions are open." : "Submissions closed."));
+    let tone = a.tone;
+    $("#tone").onclick = (e) => {
+      const b = e.target.closest("[data-t]");
+      if (!b) return;
+      tone = b.dataset.t;
+      $$("#tone .chip").forEach((x) => x.classList.toggle("on", x === b));
+    };
+    $("#annForm").onsubmit = handle(async () => {
+      const f = $("#annForm");
+      await set("announcement", { text: f.elements.text.value, on: f.elements.on.checked, tone }, "Announcement saved.");
+    });
+  }
+  if (tab === "board") {
+    let last = {};
+    const draw = (rows) => {
+      $("#live").innerHTML =
+        '<div class="rank head"><small>#</small><small>Creator</small><small>Sent</small><small>OK’d</small><small>Cats.</small><small></small></div>' +
+        (rows.length
+          ? rows
+              .map((u, i) => {
+                const moved = last[u.id] && last[u.id] !== JSON.stringify([i, u.total, u.approved, u.variety]) ? " moved" : "";
+                return '<div class="rank item ctl' + (u.hidden ? " ghosted" : "") + moved + '"><b>' + (i + 1) + "</b><div>" + pic(u) + " " + esc(u.name) + (u.hidden ? ' <span class="tag">Hidden</span>' : "") + "</div><b>" + u.total + "</b><b>" + u.approved + "</b><b>" + u.variety + '</b><button type="button" class="ghost" data-hide="' + u.id + '" data-h="' + (u.hidden ? "" : "1") + '">' + (u.hidden ? "👁 Show" : "🙈 Hide") + "</button></div>";
+              })
+              .join("")
+          : "<p>No eligible submissions yet.</p>");
+      last = Object.fromEntries(rows.map((u, i) => [u.id, JSON.stringify([i, u.total, u.approved, u.variety])]));
+      $("#stamp").textContent = "Updated " + new Date().toLocaleTimeString();
+    };
+    pane.innerHTML =
+      '<div class="row"><h3>Live scoreboard</h3><span class="state s-live"><i></i><span id="stamp"></span></span></div><p>Updates every 8 seconds. This is what creators see' + (d.open ? "" : " once it opens (it’s not public yet)") + ". Hidden creators don’t appear publicly.</p>" +
+      '<div class="actions">' + (d.open ? action("lock", "🔒 Lock it", "alt") : action("golive", "🔴 Go live now")) + "</div><div id=\"live\"></div>";
+    draw(d.board);
+    clock = setInterval(async () => {
+      try {
+        draw((await api("control")).board);
+      } catch {}
+    }, 8000);
+    $("#live").onclick = handle(async (e) => {
+      const b = e.target.closest("[data-hide]");
+      if (!b) return;
+      await api("hide", { user: b.dataset.hide, hidden: !!b.dataset.h });
+      draw((await api("control")).board);
+    });
+    if ($("#golive"))
+      click("golive", async () => {
+        if (!(await ask("Open the leaderboard for everyone right now?", { yes: "Go live 🔴", icon: "📡" }))) return;
+        await set("board", "live", "Leaderboard is LIVE.");
+        confetti(160);
+      });
+    if ($("#lock")) click("lock", async () => set("board", "locked", "Leaderboard locked."));
+  }
+  if (tab === "challenges") {
+    let status = "All";
+    const groups = ["All", ...allStatuses.filter((x) => d.list.some((c) => c.status === x))];
+    pane.innerHTML =
+      '<div class="toolbar"><input id="cq" type="search" class="search" placeholder="Search title, creator, category…"></div><div class="chips" id="cst">' +
+      groups.map((g) => '<button type="button" class="chip' + (g === "All" ? " on" : "") + '" data-s="' + esc(g) + '">' + esc(g === "draft" ? "Draft" : g) + " <i>" + (g === "All" ? d.list.length : d.list.filter((c) => c.status === g).length) + "</i></button>").join("") +
+      '</div><div id="clist" class="table"></div>';
+    const render = () => {
+      const q = $("#cq").value.toLowerCase();
+      const rows = d.list.filter((c) => (status === "All" || c.status === status) && [c.title, c.creator, c.category, c.status].join(" ").toLowerCase().includes(q));
+      $("#clist").innerHTML = rows.length
+        ? rows
+            .map(
+              (c) =>
+                '<div class="tr ctl"><b>' + esc(c.title || "Untitled") + "</b><span>" + esc(c.creator || "?") + "</span><span>" + esc(c.category || "—") + (c.level ? " · " + esc(c.level) : "") +
+                '</span><select data-st="' + c.id + '" data-rev="' + c.revision + '" aria-label="Status">' + allStatuses.map((x) => "<option" + (x === c.status ? " selected" : "") + ' value="' + esc(x) + '">' + esc(x === "draft" ? "Draft" : x) + "</option>").join("") +
+                '</select><span class="acts">' + link("control/edit/" + c.id, "✏️ Edit", "ghost btnlike") + '<button type="button" class="ghost danger" data-del="' + c.id + '" data-t="' + esc(c.title || "Untitled") + '">🗑️</button></span></div>',
+            )
+            .join("")
+        : "<p>No challenges match.</p>";
+      stagger($$("#clist .tr"), 25);
+    };
+    $("#cst").onclick = (e) => {
+      const b = e.target.closest("[data-s]");
+      if (!b) return;
+      status = b.dataset.s;
+      $$("#cst .chip").forEach((x) => x.classList.toggle("on", x === b));
+      render();
+    };
+    $("#cq").oninput = render;
+    $("#clist").onchange = handle(async (e) => {
+      const sel = e.target.closest("[data-st]");
+      if (!sel) return;
+      const { revision } = await api("force", { id: sel.dataset.st, revision: Number(sel.dataset.rev), status: sel.value });
+      sel.dataset.rev = revision;
+      d.list.find((c) => c.id === sel.dataset.st).status = sel.value;
+      if (["Approved", "Selected"].includes(sel.value)) stamp(sel.value + "!", "Status changed by an organiser.");
+      else notify("Status set to " + sel.value + ".", "ok");
+    });
+    $("#clist").onclick = handle(async (e) => {
+      const b = e.target.closest("[data-del]");
+      if (!b) return;
+      if (!(await ask("Delete “" + b.dataset.t + "” for good? Its history and attachment records go too. This can’t be undone.", { yes: "Delete forever", danger: true, icon: "🗑️" }))) return;
+      await api("purge", { id: b.dataset.del, confirm: b.dataset.del });
+      d.list = d.list.filter((c) => c.id !== b.dataset.del);
+      notify("Challenge deleted.", "ok");
+      render();
+    });
+    render();
+  }
+  if (tab === "people") {
+    const roots = new Set(d.root);
+    pane.innerHTML =
+      '<p>Organisers can review, edit and control everything here. Root organisers come from the <code>ADMIN_IDS</code> setting in Vercel and can’t be removed from this page.</p><input id="pq" type="search" class="search" placeholder="Search creators"><div id="plist"></div>';
+    const render = () => {
+      const q = $("#pq").value.toLowerCase();
+      $("#plist").innerHTML = d.people
+        .filter((u) => [u.realname, u.alias, u.deakin, u.personal].join(" ").toLowerCase().includes(q))
+        .map((u) => {
+          const isRoot = roots.has(u.id),
+            isAdmin = isRoot || d.cfg.admins.includes(u.id),
+            hidden = d.cfg.hidden.includes(u.id);
+          return (
+            '<div class="person">' + pic(u) + '<div><b>' + esc(u.realname) + "</b>" + (u.alias ? " / " + esc(u.alias) : "") +
+            (isRoot ? ' <span class="tag s-selected">Root organiser</span>' : isAdmin ? ' <span class="tag s-approved">Organiser</span>' : "") +
+            (hidden ? ' <span class="tag">Hidden from board</span>' : "") +
+            "<br><small>" + esc(u.deakin) + " · " + esc(u.personal) + " · " + u.entries + " entries · " + u.sessions + " active session" + (u.sessions === 1 ? "" : "s") + '</small></div><div class="acts">' +
+            (isRoot ? "" : '<button type="button" class="ghost" data-role="' + u.id + '" data-v="' + (isAdmin ? "" : "1") + '">' + (isAdmin ? "Remove organiser" : "⭐ Make organiser") + "</button>") +
+            '<button type="button" class="ghost" data-hide="' + u.id + '" data-v="' + (hidden ? "" : "1") + '">' + (hidden ? "Show on board" : "Hide from board") + "</button>" +
+            (u.id === me.user.id ? "" : '<button type="button" class="ghost danger" data-kick="' + u.id + '">Sign out</button>') +
+            "</div></div>"
+          );
+        })
+        .join("");
+    };
+    $("#pq").oninput = render;
+    $("#plist").onclick = handle(async (e) => {
+      const b = e.target.closest("[data-role],[data-hide],[data-kick]");
+      if (!b) return;
+      if (b.dataset.role) {
+        const on = !!b.dataset.v;
+        if (!(await ask(on ? "Give this creator full organiser access?" : "Remove organiser access?", { yes: on ? "Make organiser" : "Remove", danger: !on, icon: on ? "⭐" : "🔻" }))) return;
+        await api("role", { user: b.dataset.role, admin: on });
+        d.cfg.admins = d.cfg.admins.filter((x) => x !== b.dataset.role).concat(on ? [b.dataset.role] : []);
+        notify(on ? "Organiser added." : "Organiser removed.", "ok");
+      } else if (b.dataset.hide) {
+        await api("hide", { user: b.dataset.hide, hidden: !!b.dataset.v });
+        d.cfg.hidden = d.cfg.hidden.filter((x) => x !== b.dataset.hide).concat(b.dataset.v ? [b.dataset.hide] : []);
+        notify(b.dataset.v ? "Hidden from the public scoreboard." : "Shown on the scoreboard.", "ok");
+      } else {
+        if (!(await ask("Sign this creator out on every device?", { yes: "Sign out", danger: true, icon: "🚪" }))) return;
+        await api("kick", { user: b.dataset.kick });
+        d.people.find((u) => u.id === b.dataset.kick).sessions = 0;
+        notify("Signed out everywhere.", "ok");
+      }
+      render();
+    });
+    render();
+  }
+}
+async function controlEdit(id) {
+  const c = await api("get", { id }),
+    d = c.data || {};
+  main.innerHTML =
+    '<div class="crumbs">' + link("control/challenges", "← Back to challenges", "link") + "</div>" +
+    panel(
+      "Organiser edit ✏️",
+      '<p class="muted">Changes save straight away and are logged in the challenge’s activity. Creators see the new version on their dashboard.</p><form id="fe">' +
+        field("title", "Title", "text", "maxlength=120", d.title) +
+        '<div class="grid">' + select("category", "Category", ["", ...categories], d.category || "") + select("level", "Difficulty", ["", ...levels], d.level || "") + "</div>" +
+        '<div class="grid">' + select("status", "Status", allStatuses, c.status) + field("link", "External URL", "url", 'placeholder="https://"', d.link) + "</div>" +
+        area("description", "Player description", d) +
+        field("flag", "Flag", "text", "autocomplete=off spellcheck=false", d.flag) +
+        area("solution", "Walkthrough", d) +
+        area("hints", "Hints (one per line)", d) +
+        area("setup", "Private setup notes", d) +
+        area("notes", "References and organiser notes", d) +
+        area("feedback", "Feedback for the creator", c, "", 4000) +
+        '<div class="actions"><button>💾 Save changes</button>' + link("review/" + id, "Open in review desk →", "link") + "</div></form>",
+    );
+  const f = $("#fe");
+  counters(f);
+  f.onsubmit = handle(async () => {
+    const b = formData(f);
+    const { status, feedback, ...data } = b;
+    const r = await api("force", { id, revision: c.revision, status, feedback, data });
+    c.revision = r.revision;
+    notify("Saved. Revision " + r.revision + ".", "ok");
+    sparkle(f.querySelector("button"), 18);
+  });
+}

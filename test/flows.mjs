@@ -152,3 +152,42 @@ test("Blob object paths are scoped per file and sanitised", async () => {
     "byof/abc/.._evil_name_.txt",
   );
 });
+test("Organiser control room: board, submissions, roles, force edit, purge", async () => {
+  await call("login", bob);
+  const bobId = (await call("me")).user.id;
+  process.env.ADMIN_IDS = bobId;
+  now = Date.parse("2026-12-01T00:00:00Z");
+  assert.equal((await call("info")).open, false);
+  await call("setting", { key: "board", value: "live" });
+  assert.equal((await call("info")).open, true);
+  await call("setting", { key: "submissions", value: false });
+  await call("setting", { key: "announcement", value: { on: true, text: "Hello <b>", tone: "hype" } });
+  assert.equal((await call("info")).announcement.text, "Hello <b>");
+  const { people, list } = await call("control");
+  const ada = people.find((p) => p.alias !== "RedBird");
+  // a non-admin cannot start a challenge while submissions are closed
+  await call("login", { ...alice, password: "another-one-1" });
+  await assert.rejects(call("new"), { status: 403 });
+  await assert.rejects(call("control"), { status: 403 });
+  await call("login", bob);
+  await call("role", { user: ada.id, admin: true });
+  await call("login", { ...alice, password: "another-one-1" });
+  assert.equal((await call("me")).admin, true);
+  await call("login", bob);
+  await call("role", { user: ada.id, admin: false });
+  await assert.rejects(call("role", { user: bobId, admin: false }), { status: 400 });
+  await call("hide", { user: ada.id, hidden: true });
+  assert.equal((await call("leaders")).list.length, 0);
+  const target = list.find((c) => c.status !== "draft");
+  const before = await call("get", { id: target.id });
+  await call("force", { id: target.id, revision: before.revision, status: "Selected", data: { title: "Renamed by organiser" } });
+  const after = await call("get", { id: target.id });
+  assert.equal(after.status, "Selected");
+  assert.equal(after.data.title, "Renamed by organiser");
+  assert.equal(after.data.flag, before.data.flag);
+  await assert.rejects(call("purge", { id: target.id }), { status: 400 });
+  await call("purge", { id: target.id, confirm: target.id });
+  await assert.rejects(call("get", { id: target.id }), { status: 403 });
+  await call("setting", { key: "submissions", value: true });
+  await call("setting", { key: "board", value: "auto" });
+});
