@@ -1,5 +1,6 @@
 import { categories, levels, scopes, reviews, opens } from "./config.js";
 import { confetti, sparkle, countUp, stagger, reveal, loading, ask, stamp, tilt } from "./fx.js";
+import "./robot.js";
 const $ = (s, root = document) => root.querySelector(s),
   $$ = (s, root = document) => [...root.querySelectorAll(s)],
   main = $("main"),
@@ -944,7 +945,13 @@ async function render() {
   nav.innerHTML = me
     ? navLink("dashboard", "Dashboard") + navLink("guide", "Guide") + navLink("leaders", "Leaderboard") + (me.admin ? navLink("admin", "Review") : "") + navLink("profile", pic(me.user, "tiny") + " " + identity(me.user), "who") + link("logout", "Sign out")
     : navLink("guide", "Guide") + navLink("login", "Sign in") + btn("register", "Join BYOF");
+  if (!info.open) {
+    const s = Math.max(0, (Date.parse(opens) - Date.now()) / 1000);
+    nav.insertAdjacentHTML("afterbegin", '<a class="soon" href="#leaders" title="Leaderboard unlocks 27 Dec"><i></i>Board opens in ' + (s > 86400 ? Math.ceil(s / 86400) + "d" : Math.ceil(s / 3600) + "h") + "</a>");
+  } else nav.insertAdjacentHTML("afterbegin", '<a class="soon live" href="#leaders"><i></i>Board is live</a>');
+  navBlob();
   document.body.classList.remove("menu");
+  $("#menu").setAttribute("aria-expanded", "false");
   scrollTo(0, 0);
   main.classList.remove("in");
   void main.offsetWidth;
@@ -987,6 +994,38 @@ function start() {
     main.innerHTML = panel("Something went sideways", "<p>" + esc(e.message) + "</p><p>" + link("dashboard", "Back to dashboard", "link") + "</p>", "narrow");
   });
 }
-$("#menu").onclick = () => document.body.classList.toggle("menu");
+$("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", document.body.classList.toggle("menu"));
+/* a lime blob slides under the nav link you point at, then back to the active one */
+function navBlob() {
+  const blob = document.createElement("i");
+  blob.className = "nav-blob";
+  nav.prepend(blob);
+  const links = $$("a:not(.btn):not(.soon)", nav);
+  const go = (a) => {
+    links.forEach((l) => l.classList.toggle("lit", l === a));
+    if (!a) return blob.classList.remove("on");
+    blob.style.setProperty("--x", a.offsetLeft + "px");
+    blob.style.setProperty("--w", a.offsetWidth + "px");
+    blob.classList.add("on");
+  };
+  const home = () => go($("a.active", nav));
+  links.forEach((a) => (a.onpointerenter = () => go(a)));
+  nav.onpointerleave = home;
+  requestAnimationFrame(home);
+}
+/* header tucks away when you scroll down and comes back when you scroll up */
+let lastY = 0;
+addEventListener(
+  "scroll",
+  () => {
+    const y = scrollY,
+      h = $("header");
+    h.classList.toggle("scrolled", y > 20);
+    h.classList.toggle("tuck", y > 220 && y > lastY && !document.body.classList.contains("menu"));
+    lastY = y;
+  },
+  { passive: true },
+);
+addEventListener("resize", () => requestAnimationFrame(() => $(".nav-blob") && nav.onpointerleave?.()));
 window.onhashchange = start;
 start();

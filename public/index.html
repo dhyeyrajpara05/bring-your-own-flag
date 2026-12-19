@@ -13,11 +13,37 @@
   <body>
     <header>
       <a class="logo" href="#home">BYOF<span>✦</span></a>
-      <button type="button" id="menu" class="ghost" aria-label="Menu">☰</button>
+      <button type="button" id="menu" class="ghost" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>
       <nav></nav>
     </header>
     <main></main>
     <aside role="status" hidden></aside>
+    <div class="bot-zone">
+      <div class="bot-say" role="status" aria-live="polite" hidden></div>
+      <button type="button" class="bot" aria-label="Byte, the BYOF robot. Click to chat.">
+        <svg viewBox="0 0 140 150" aria-hidden="true">
+          <g class="bot-antenna"><path d="M70 30V12" stroke="#10100f" stroke-width="5" stroke-linecap="round"/><circle class="bot-led" cx="70" cy="10" r="8"/></g>
+          <g class="bot-arm bot-arm-l"><path d="M24 104q-16 4-18 22" fill="none" stroke="#10100f" stroke-width="12" stroke-linecap="round"/><path d="M24 104q-16 4-18 22" fill="none" stroke="#7fd4ff" stroke-width="6" stroke-linecap="round"/></g>
+          <g class="bot-arm bot-arm-r"><path d="M116 104q16 4 18 22" fill="none" stroke="#10100f" stroke-width="12" stroke-linecap="round"/><path d="M116 104q16 4 18 22" fill="none" stroke="#7fd4ff" stroke-width="6" stroke-linecap="round"/></g>
+          <rect x="30" y="92" width="80" height="58" rx="14" fill="#ff402b" stroke="#10100f" stroke-width="5"/>
+          <rect x="52" y="108" width="36" height="20" rx="5" fill="#10100f"/>
+          <text class="bot-chest" x="70" y="123" text-anchor="middle">{ }</text>
+          <g class="bot-head">
+            <rect x="18" y="28" width="104" height="70" rx="20" fill="#fff3d9" stroke="#10100f" stroke-width="5"/>
+            <rect x="10" y="52" width="10" height="22" rx="4" fill="#e2ff04" stroke="#10100f" stroke-width="4"/>
+            <rect x="120" y="52" width="10" height="22" rx="4" fill="#e2ff04" stroke="#10100f" stroke-width="4"/>
+            <rect x="30" y="40" width="80" height="46" rx="14" fill="#10100f"/>
+            <g class="bot-eyes">
+              <g class="bot-eye"><circle cx="52" cy="60" r="10" fill="#e2ff04"/><circle class="bot-pupil" cx="52" cy="60" r="4.5" fill="#10100f"/></g>
+              <g class="bot-eye"><circle cx="88" cy="60" r="10" fill="#e2ff04"/><circle class="bot-pupil" cx="88" cy="60" r="4.5" fill="#10100f"/></g>
+            </g>
+            <path class="bot-mouth" d="M58 76q12 8 24 0" fill="none" stroke="#e2ff04" stroke-width="4" stroke-linecap="round"/>
+            <circle class="bot-blush" cx="38" cy="76" r="4" fill="#ff7ad9"/>
+            <circle class="bot-blush" cx="102" cy="76" r="4" fill="#ff7ad9"/>
+          </g>
+        </svg>
+      </button>
+    </div>
     <footer>
       <span>DEAKIN UNIVERSITY &nbsp;/&nbsp; GIFT CITY CAMPUS &nbsp;•&nbsp; RESEARCH &amp; TECHNOLOGY CLUB</span>
       <span><a href="#guide">Guide</a> &nbsp;·&nbsp; <a href="#leaders">Leaderboard</a></span>

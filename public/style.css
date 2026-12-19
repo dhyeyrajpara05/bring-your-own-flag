@@ -1948,3 +1948,416 @@ aside.leave {
     animation: popin 0.35s cubic-bezier(0.2, 1.6, 0.45, 1);
   }
 }
+
+/* ================= v5: floating navbar + Byte the robot ================= */
+header {
+  position: sticky;
+  top: 12px;
+  z-index: 30;
+  margin: 14px auto 0;
+  padding: 10px 12px 10px 26px;
+  border: 3px solid var(--paper);
+  border-radius: 999px;
+  background: rgb(16 16 15 / 0.82);
+  backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: 5px 5px var(--red);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1),
+    box-shadow 0.25s,
+    padding 0.25s;
+  animation: dropin 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes dropin {
+  from {
+    transform: translateY(-120%) rotate(-2deg);
+  }
+}
+header.scrolled {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  box-shadow: 5px 5px var(--lime);
+}
+header.tuck {
+  transform: translateY(-140%);
+}
+.logo {
+  font-size: 36px;
+}
+.logo span {
+  margin-left: 2px;
+}
+nav {
+  position: relative;
+  gap: 4px;
+}
+nav a,
+nav a:hover,
+nav a.active {
+  position: relative;
+  z-index: 1;
+  background: none;
+  color: var(--paper);
+  transform: none;
+  text-decoration: none;
+  padding: 8px 14px;
+  transition: color 0.2s;
+}
+nav a.lit {
+  color: var(--ink);
+}
+nav a.active:not(.lit)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+.nav-blob {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 40px;
+  width: var(--w, 0);
+  transform: translate(var(--x, 0), -50%) rotate(-2deg);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--lime);
+  box-shadow: 3px 3px var(--red);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1),
+    width 0.45s cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 0.2s;
+}
+.nav-blob.on {
+  opacity: 1;
+}
+nav a.btn,
+nav a.btn:hover {
+  color: var(--ink);
+  background: var(--lime);
+  margin-left: 8px;
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px var(--red);
+  animation: nudge 4s ease-in-out infinite;
+}
+@keyframes nudge {
+  0%, 88%, 100% { rotate: 0deg; }
+  91% { rotate: -6deg; }
+  94% { rotate: 5deg; }
+  97% { rotate: -3deg; }
+}
+nav .who .pic.tiny {
+  outline: 2px solid var(--lime);
+  outline-offset: 1px;
+}
+/* "board opens in" chip */
+nav a.soon,
+nav a.soon:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 6px;
+  padding: 5px 12px;
+  border: 2px dashed color-mix(in srgb, var(--paper) 55%, transparent);
+  font-size: 13px;
+  color: var(--paper);
+}
+nav a.soon:hover {
+  border-color: var(--lime);
+  border-style: solid;
+}
+nav a.soon i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 0 var(--red);
+  animation: ping 1.6s infinite;
+}
+nav a.soon.live i {
+  background: #3ddc84;
+  --c: #3ddc84;
+}
+@keyframes ping {
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+  0% {
+    box-shadow: 0 0 0 0 var(--c, var(--red));
+  }
+}
+/* hamburger that morphs into an X */
+#menu {
+  width: 46px;
+  height: 42px;
+  padding: 0;
+  border-radius: 14px;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+}
+#menu i {
+  display: block;
+  width: 20px;
+  height: 3px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: currentColor;
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s;
+}
+body.menu #menu i:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+body.menu #menu i:nth-child(2) { opacity: 0; transform: scaleX(0); }
+body.menu #menu i:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+@media (max-width: 860px) {
+  header {
+    border-radius: 24px;
+    padding: 8px 10px 8px 18px;
+  }
+  #menu {
+    display: grid;
+  }
+  .nav-blob {
+    display: none;
+  }
+  nav a.lit,
+  nav a.active {
+    color: var(--lime);
+  }
+  nav a.btn {
+    margin: 6px 0 4px;
+  }
+}
+/* party mode (Konami code) */
+body.party .logo,
+body.party h1,
+body.party h2 {
+  animation: hue 0.8s linear infinite;
+}
+body.party header {
+  animation: partyglow 0.6s steps(3) infinite;
+}
+body.party:before {
+  animation: hue 1.2s linear infinite;
+}
+@keyframes hue {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+@keyframes partyglow {
+  33% { box-shadow: 5px 5px var(--pink); }
+  66% { box-shadow: 5px 5px var(--sky); }
+  100% { box-shadow: 5px 5px var(--lime); }
+}
+
+/* ---------- Byte the robot ---------- */
+.bot-zone {
+  position: relative;
+  width: min(1140px, 91%);
+  height: 138px;
+  margin: 30px auto 0;
+  pointer-events: none;
+}
+.bot {
+  all: unset;
+  position: absolute;
+  left: 6px;
+  bottom: -4px;
+  width: 112px;
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: 50% 100%;
+  transform: translateY(70px) rotate(-10deg);
+  opacity: 0;
+  transition:
+    transform 0.7s cubic-bezier(0.2, 1.6, 0.4, 1),
+    opacity 0.3s;
+}
+.bot::after {
+  display: none;
+}
+.bot:focus-visible {
+  outline: 3px dashed var(--lime);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.bot-zone.up .bot {
+  transform: none;
+  opacity: 1;
+}
+.bot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(5px 5px 0 rgb(255 64 43 / 0.9));
+}
+.bot svg * {
+  transform-box: fill-box;
+}
+.bot-head {
+  transform-origin: 50% 100%;
+  animation: idle 3.2s ease-in-out infinite;
+}
+@keyframes idle {
+  50% {
+    transform: rotate(-3deg) translateY(-2px);
+  }
+}
+.bot-pupil {
+  transition: transform 0.12s ease-out;
+}
+.bot-eye {
+  transform-origin: center;
+  transition: transform 0.08s;
+}
+.bot.blink .bot-eye,
+.bot.sleepy .bot-eye {
+  transform: scaleY(0.12);
+}
+.bot-led {
+  fill: var(--red);
+  animation: led 1.4s steps(1) infinite;
+}
+@keyframes led {
+  50% {
+    fill: var(--lime);
+  }
+}
+.bot-chest {
+  fill: var(--lime);
+  font: bold 13px monospace;
+}
+.bot-arm {
+  transform-origin: 85% 0%;
+}
+.bot-arm-r {
+  transform-origin: 15% 0%;
+}
+.bot-blush {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.bot:hover .bot-blush {
+  opacity: 0.9;
+}
+.bot:hover .bot-mouth {
+  d: path("M56 74q14 12 28 0");
+}
+.bot.wave .bot-arm-r {
+  animation: wave-arm 0.3s ease-in-out 3 alternate;
+}
+@keyframes wave-arm {
+  from { transform: rotate(0); }
+  to { transform: rotate(-70deg); }
+}
+.bot.hop {
+  animation: hop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-22px) rotate(4deg);
+  }
+}
+.bot.overheat {
+  animation: overheat 1.6s ease-in-out;
+}
+.bot.overheat .bot-led {
+  animation: led 0.15s steps(1) infinite;
+}
+.bot.overheat svg {
+  filter: drop-shadow(0 0 14px var(--red)) drop-shadow(5px 5px 0 var(--red));
+}
+@keyframes overheat {
+  0%, 30% { transform: translateX(0); }
+  5%, 15%, 25% { transform: translateX(-5px) rotate(-3deg); }
+  10%, 20% { transform: translateX(5px) rotate(3deg); }
+  70% { transform: translateY(-40px) rotate(360deg) scale(1.1); }
+  100% { transform: none; }
+}
+.bot.dance {
+  animation: dance 0.5s ease-in-out infinite alternate;
+}
+.bot.dance .bot-arm-l {
+  animation: wave-arm 0.25s ease-in-out infinite alternate-reverse;
+}
+.bot.dance .bot-arm-r {
+  animation: wave-arm 0.25s ease-in-out infinite alternate;
+}
+@keyframes dance {
+  from { transform: rotate(-10deg) translateY(0); }
+  to { transform: rotate(10deg) translateY(-14px); }
+}
+.bot.sleepy .bot-head {
+  animation: snooze 3s ease-in-out infinite;
+}
+@keyframes snooze {
+  50% { transform: rotate(8deg) translateY(4px); }
+}
+.bot-zone::after {
+  content: "z z z";
+  position: absolute;
+  left: 104px;
+  bottom: 110px;
+  color: var(--sky);
+  font: normal 22px Anton, Impact, sans-serif;
+  letter-spacing: 6px;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.bot-zone:has(.bot.sleepy)::after {
+  opacity: 1;
+  animation: float 3s ease-in-out infinite;
+}
+/* speech bubble */
+.bot-say {
+  position: absolute;
+  left: 136px;
+  bottom: 70px;
+  max-width: min(340px, 60vw);
+  padding: 12px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 18px 18px 18px 4px;
+  box-shadow: 4px 4px var(--red);
+  font-weight: bold;
+  font-size: 15px;
+  line-height: 1.35;
+  pointer-events: auto;
+}
+.bot-say::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  bottom: 8px;
+  border: 8px solid transparent;
+  border-right: 10px solid var(--ink);
+}
+.bot-say.pop {
+  animation: popin 0.4s cubic-bezier(0.2, 1.8, 0.4, 1);
+  transform-origin: 0 100%;
+}
+@media (max-width: 600px) {
+  .bot {
+    width: 86px;
+  }
+  .bot-say {
+    left: 104px;
+    bottom: 56px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot,
+  .bot-zone.up .bot {
+    transform: none;
+    opacity: 1;
+  }
+}
