@@ -438,8 +438,11 @@ export default async function handler(req, res) {
       throw e;
     });
     await ready;
+    // Prefer Neon's direct connection with search_path set at startup, so
+    // queries never land on a pooled session that predates the role default.
     pool ??= new pg.Pool({
-      connectionString: env.DATABASE_URL,
+      connectionString: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL,
+      ...(env.DATABASE_URL_UNPOOLED && { options: "-c search_path=byof,public" }),
       max: 3,
       idleTimeoutMillis: 5000,
     });
