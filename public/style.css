@@ -1011,3 +1011,419 @@ aside {
   border: 0;
   box-shadow: 0 0 0 1px currentColor;
 }
+
+/* ================= v3: playful sticker-bomb pass ================= */
+body {
+  --pink: #ff7ad9;
+  --sky: #7fd4ff;
+  --sun: #ffd166;
+  --grape: #b18cff;
+  --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='10' viewBox='0 0 40 10'%3E%3Cpath d='M0 5 Q5 0 10 5 T20 5 T30 5 T40 5' fill='none' stroke='%23e2ff04' stroke-width='3'/%3E%3C/svg%3E");
+}
+/* friendlier text: no more mono caps everywhere */
+footer,
+.label,
+small,
+.tag,
+nav {
+  font-family: Space, Arial, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+small {
+  font-size: 14px;
+  font-weight: 500;
+}
+nav {
+  font-size: 15px;
+  font-weight: bold;
+}
+nav a {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 99px;
+  transition: transform 0.15s, background 0.15s;
+}
+nav a:hover {
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  transform: rotate(-3deg) scale(1.06);
+}
+nav a.active {
+  background: var(--lime);
+  color: var(--ink);
+  transform: rotate(-2deg);
+}
+nav a.btn {
+  border: 3px solid var(--ink);
+}
+header {
+  border-bottom: 3px dashed var(--paper);
+}
+footer {
+  border-top: 3px dashed;
+}
+.logo {
+  font-size: 40px;
+  transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.logo:hover {
+  transform: rotate(6deg) scale(1.12);
+}
+.logo span {
+  display: inline-block;
+  animation: spin 6s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* headings get a squiggle underline */
+h2 {
+  display: inline-block;
+  padding-bottom: 12px;
+  background: var(--squiggle) repeat-x left bottom / 40px 10px;
+}
+.panel h3 {
+  display: inline-block;
+  background: var(--lime);
+  padding: 4px 12px 2px;
+  transform: rotate(-1.5deg);
+  box-shadow: 3px 3px var(--ink);
+}
+/* stickers */
+.stamp {
+  border-radius: 6px;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px var(--red);
+  transform: rotate(-4deg);
+  animation: wobble 4s ease-in-out infinite;
+}
+@keyframes wobble {
+  50% {
+    transform: rotate(-1deg) scale(1.03);
+  }
+}
+.tag {
+  border-radius: 99px;
+  border: 2px solid var(--ink);
+  font-size: 12px;
+  font-weight: bold;
+  padding: 3px 10px;
+  transform: rotate(-3deg);
+  box-shadow: 2px 2px var(--ink);
+}
+.chip {
+  border-width: 3px;
+  font-size: 14px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+button.chip:hover {
+  transform: rotate(-3deg) scale(1.08);
+}
+.chip.on {
+  border-color: var(--ink);
+  box-shadow: 3px 3px var(--red);
+  transform: rotate(-2deg);
+}
+/* chunky bouncy buttons */
+.btn,
+button {
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  text-transform: none;
+  font-size: 17px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.8, 0.5, 1), box-shadow 0.15s;
+}
+button:hover,
+.btn:hover {
+  transform: translate(-2px, -3px) rotate(-2deg);
+  box-shadow: 6px 7px var(--red);
+}
+.ghost {
+  border-radius: 10px;
+  font-size: 14px;
+  border-width: 3px;
+}
+/* panels become paper scraps */
+.panel {
+  border: 3px solid var(--ink);
+  border-radius: 18px 6px 22px 8px;
+  box-shadow: 10px 10px var(--red);
+  position: relative;
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 110px;
+  height: 28px;
+  translate: -50% 0;
+  rotate: -3deg;
+  background: color-mix(in srgb, var(--sun) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+}
+input,
+select,
+textarea {
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  box-shadow: 4px 4px var(--lime), 4px 4px 0 3px var(--ink);
+}
+.search {
+  border-color: var(--paper);
+}
+/* stat boxes -> tilted colourful stickers */
+.metrics {
+  border: 0;
+  gap: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.metrics div,
+.metrics div:last-child {
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 6px 6px var(--ink), 6px 6px 0 3px var(--paper);
+  color: var(--ink);
+  padding: 18px 20px;
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.metrics div:nth-child(4n + 1) {
+  background: var(--lime);
+  rotate: -2deg;
+}
+.metrics div:nth-child(4n + 2) {
+  background: var(--pink);
+  rotate: 1.5deg;
+}
+.metrics div:nth-child(4n + 3) {
+  background: var(--sky);
+  rotate: -1deg;
+}
+.metrics div:nth-child(4n + 4) {
+  background: var(--sun);
+  rotate: 2deg;
+}
+.metrics div:hover {
+  transform: scale(1.07) rotate(3deg);
+}
+.metrics .num {
+  color: var(--ink);
+  font-size: 54px;
+}
+.metrics small {
+  font-size: 15px;
+  font-weight: bold;
+}
+/* home */
+.hero img {
+  animation: wave 3s ease-in-out infinite;
+  transform-origin: 30% 90%;
+}
+@keyframes wave {
+  50% {
+    transform: rotate(-4deg);
+  }
+}
+.hero h1 {
+  text-shadow: 5px 5px var(--red);
+}
+.steps .step {
+  border: 3px solid var(--paper);
+  border-radius: 20px 8px 20px 8px;
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), box-shadow 0.2s;
+}
+.steps .step:nth-child(1) { rotate: -1.5deg; }
+.steps .step:nth-child(2) { rotate: 1deg; }
+.steps .step:nth-child(3) { rotate: -0.5deg; }
+.step:hover {
+  transform: translate(-3px, -6px) rotate(-2deg);
+  box-shadow: 8px 8px var(--lime);
+}
+.step .num {
+  font-size: 54px;
+  color: var(--red);
+  -webkit-text-stroke: 2px var(--paper);
+}
+.marquee {
+  background: var(--lime);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  rotate: -1.5deg;
+  margin-left: -3%;
+  margin-right: -3%;
+}
+/* dashboard cards: sticker notes */
+.card {
+  border: 3px solid var(--ink);
+  border-radius: 16px 6px 16px 6px;
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), box-shadow 0.2s;
+}
+.card:nth-child(3n + 1) { rotate: -1deg; }
+.card:nth-child(3n + 2) { rotate: 0.8deg; }
+.card:nth-child(3n + 3) { rotate: -0.4deg; }
+.card:hover {
+  transform: translate(-3px, -5px) rotate(-1.5deg);
+  box-shadow: 9px 9px var(--red);
+}
+.card h4 {
+  font: normal 26px/1.05 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+}
+.empty {
+  border: 3px dashed var(--lime);
+  border-radius: 20px;
+  font-size: 20px;
+}
+.callout {
+  background: var(--sun);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px var(--red);
+  rotate: -0.5deg;
+}
+/* editor */
+.stepper button {
+  border-top-width: 6px;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: bold;
+}
+.stepper button:hover {
+  transform: none;
+  box-shadow: none;
+}
+.stepper b {
+  border: 2px solid var(--ink);
+  width: 26px;
+  height: 26px;
+}
+.drop {
+  border-radius: 18px;
+  font-weight: bold;
+  font-size: 18px;
+}
+.drop::before {
+  content: "📦 ";
+  font-size: 28px;
+}
+.preview {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  rotate: -0.5deg;
+  box-shadow: 5px 5px var(--sky);
+}
+.tick {
+  border-radius: 12px;
+}
+.choice label {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.choice label:hover {
+  transform: rotate(-1.5deg) scale(1.02);
+}
+.choice label:has(:checked) {
+  rotate: -1deg;
+}
+.facts dt {
+  font-family: Space, Arial;
+  text-transform: none;
+  font-size: 13px;
+}
+.facts pre {
+  border-radius: 10px;
+  border-width: 2px;
+}
+/* leaderboard */
+.podium .block {
+  border: 3px solid var(--ink);
+  border-radius: 14px 14px 0 0;
+}
+.podium .p1 .pic {
+  animation: wobble 2s ease-in-out infinite;
+}
+.podium .p1::before {
+  content: "👑";
+  font-size: 34px;
+  margin-bottom: -6px;
+}
+.rank.item {
+  border-bottom: 2px dashed color-mix(in srgb, var(--paper) 40%, transparent);
+  transition: transform 0.15s;
+}
+.rank.item:hover {
+  transform: translateX(6px);
+}
+.pic {
+  border: 3px solid var(--ink);
+  font-family: Anton, Impact, sans-serif;
+  color: var(--paper);
+}
+/* review desk table, friendlier */
+.tr {
+  border-radius: 12px;
+  border-bottom: 2px dashed color-mix(in srgb, var(--paper) 25%, transparent);
+  transition: transform 0.15s;
+}
+a.tr:hover {
+  transform: translateX(6px) rotate(-0.4deg);
+  background: color-mix(in srgb, var(--lime) 18%, transparent);
+}
+.tr.th small {
+  font-weight: bold;
+  opacity: 0.7;
+}
+/* toast */
+aside {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  rotate: -1.5deg;
+  font-size: 16px;
+}
+/* doodles in the margins */
+main {
+  position: relative;
+}
+main::after {
+  content: "✦ ✶ ✸";
+  position: absolute;
+  right: -10px;
+  top: 30px;
+  font-size: 34px;
+  letter-spacing: 12px;
+  color: var(--lime);
+  opacity: 0.6;
+  rotate: 12deg;
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  .panel::before,
+  main::after {
+    display: none;
+  }
+  nav a {
+    padding: 8px 12px;
+  }
+  .metrics {
+    gap: 14px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .metrics .num {
+    font-size: 40px;
+  }
+}
+body {
+  overflow-x: hidden;
+}

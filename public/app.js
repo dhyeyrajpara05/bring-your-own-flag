@@ -106,10 +106,10 @@ function countdown(el) {
   const tick = () => {
     const s = Math.max(0, Math.ceil((Date.parse(opens) - Date.now()) / 1000));
     el.innerHTML = cards([
-      [Math.floor(s / 86400), "Days"],
-      [Math.floor(s / 3600) % 24, "Hours"],
-      [Math.floor(s / 60) % 60, "Minutes"],
-      [s % 60, "Seconds"],
+      [Math.floor(s / 86400), "days"],
+      [Math.floor(s / 3600) % 24, "hours"],
+      [Math.floor(s / 60) % 60, "mins"],
+      [s % 60, "secs"],
     ]);
     return s;
   };
@@ -181,22 +181,22 @@ function home() {
     link("guide", "How does this work?", "link") +
     '</div></div><img src="/flag.svg" alt="A cartoon glove waving the red BYOF flag"></div>' +
     cards([
-      [info.creators, "Creators"],
-      [info.total, "Challenges"],
-      [info.categories, "Categories explored"],
+      [info.creators, "🧑‍💻 Troublemakers"],
+      [info.total, "🚩 Flags planted"],
+      [info.categories, "🗺️ Categories explored"],
     ]) +
     '<h2>How it works</h2><div class="steps">' +
     [
-      ["01", "Sign up", "Register with your Deakin email and pick a public identity — real name or hacker alias."],
-      ["02", "Build", "Write a prompt, attach player files, and lock the flag and walkthrough in the private step."],
-      ["03", "Submit", "Organisers review, send feedback and pick the best challenges for the on-campus event."],
+      ["01", "Sign up ✍️", "Register with your Deakin email and pick a public identity — real name or hacker alias."],
+      ["02", "Cook it up 🍳", "Write a prompt, attach player files, and lock the flag and walkthrough in the private step."],
+      ["03", "Ship it 🚀", "Organisers review, send feedback and pick the best challenges for the on-campus event."],
     ]
       .map(([n, t, d]) => '<div class="step"><b class="num">' + n + "</b><h3>" + t + "</h3><p>" + d + "</p></div>")
       .join("") +
     "</div>" +
     (info.open
       ? '<div class="actions">' + btn(me ? "leaders" : "login", "See the leaderboard →") + "</div>"
-      : '<h2>Leaderboard unlocks in</h2><div id="timer"></div>') +
+      : '<h2>Leaderboard unlocks in ⏳</h2><div id="timer"></div>') +
     '<div class="marquee"><div>' +
     (categories.join(" ✦ ") + " ✦ ").repeat(2) +
     "</div></div>";
@@ -213,7 +213,7 @@ function auth(page, secret) {
       'required minlength=10 maxlength=128 placeholder="At least 10 characters" autocomplete=' + (register || reset ? "new-password" : "current-password")) +
     (register || reset ? '<div class="meter"><i></i></div><small id="strength"></small>' : "");
   main.innerHTML = panel(
-    register ? "01 / Establish an alibi" : forgot ? "Forgot your password?" : reset ? "Choose a new password" : "Welcome back, troublemaker.",
+    register ? "01 / Establish an alibi" : forgot ? "Forgot your password?" : reset ? "Choose a new password" : "Welcome back, troublemaker 😈",
     (register ? '<ol class="dots"><li class="on">Account</li><li>Identity</li></ol>' : "") +
       "<form><section>" +
       (register ? field("realname", "Full name", "text", "required maxlength=80 autocomplete=name") : "") +
@@ -236,7 +236,7 @@ function auth(page, secret) {
           "</section>"
         : "") +
       '<div class="actions"><button>' +
-      (register ? "Choose identity →" : forgot ? "Send reset link" : reset ? "Save password" : "Sign in") +
+      (register ? "Next: pick a disguise 🥸" : forgot ? "Send reset link" : reset ? "Save password" : "Sign in 🔓") +
       "</button></div></form>" +
       (register || forgot
         ? link("login", "Back to sign in", "link")
@@ -267,7 +267,7 @@ function auth(page, secret) {
       f.children[1].hidden = !n;
       $$(".dots li").forEach((li, i) => li.classList.toggle("on", i <= n));
       $("h3").textContent = n ? "02 / Pick your public identity" : "01 / Establish an alibi";
-      $("form .actions button").textContent = n ? "Create account →" : "Choose identity →";
+      $("form .actions button").textContent = n ? "Let me in 🚪" : "Next: pick a disguise 🥸";
       scrollTo(0, 0);
     };
     click("back", () => toggle(0));
@@ -301,7 +301,7 @@ function auth(page, secret) {
 
 function guide() {
   main.innerHTML =
-    '<span class="stamp">Field guide</span><h2>Creator’s field guide</h2>' +
+    '<span class="stamp">Field guide 📖</span><h2>Creator’s field guide</h2>' +
     panel(
       "Build something solvable.",
       "<p>Start with one idea. What should a player notice, figure out and submit?</p><details open><summary>What can I make?</summary><p>Hide a clue in an original illustration, make a fictional OSINT trail, or give players synthetic logs to reconstruct a timeline.</p><div class=\"chips\">" +
@@ -321,30 +321,30 @@ function dashboard() {
   let filter = "All";
   const groups = {
     All: () => true,
-    Drafts: (c) => c.status === "draft",
-    "In play": (c) => counted.includes(c.status),
-    "Needs changes": (c) => c.status === "Changes requested",
-    Closed: (c) => ["Rejected", "Duplicate", "Withdrawn"].includes(c.status),
+    "📝 Drafts": (c) => c.status === "draft",
+    "🚀 In play": (c) => counted.includes(c.status),
+    "🛠️ Needs changes": (c) => c.status === "Changes requested",
+    "🪦 Closed": (c) => ["Rejected", "Duplicate", "Withdrawn"].includes(c.status),
   };
-  const needs = l.filter(groups["Needs changes"]).length;
+  const needs = l.filter(groups["🛠️ Needs changes"]).length;
   main.innerHTML =
-    '<div class="row"><div><span class="stamp">Creator HQ</span><h2>Hey, ' +
+    '<div class="row"><div><span class="stamp">Creator HQ 🏴‍☠️</span><h2>Hey, ' +
     identity(me.user) +
     ".</h2></div>" +
     pic(me.user, "big") +
     "</div>" +
     (needs ? '<div class="callout">⚑ ' + needs + " challenge" + (needs > 1 ? "s need" : " needs") + " changes from an organiser.</div>" : "") +
     '<div class="actions">' +
-    btn("new", "+ Submit a challenge") +
+    btn("new", "🚩 Plant a new flag") +
     link("guide", "Read the creator guide →", "link") +
     "</div>" +
     cards([
-      [l.filter(groups["In play"]).length, "Submitted"],
-      [l.filter(groups.Drafts).length, "Drafts"],
-      [l.filter((c) => ["Approved", "Selected"].includes(c.status)).length, "Approved"],
-      [new Set(l.filter(groups["In play"]).map((c) => c.category)).size, "Categories"],
+      [l.filter(groups["🚀 In play"]).length, "🚀 In play"],
+      [l.filter(groups["📝 Drafts"]).length, "📝 Half-baked"],
+      [l.filter((c) => ["Approved", "Selected"].includes(c.status)).length, "🏆 Approved"],
+      [new Set(l.filter(groups["🚀 In play"]).map((c) => c.category)).size, "🗺️ Categories"],
     ]) +
-    '<div class="row"><h3>My challenges</h3><input id="q" type="search" placeholder="Search my challenges" class="search"></div><div class="chips" id="tabs">' +
+    '<div class="row"><h3>My challenges</h3><input id="q" type="search" placeholder="🔍 Find a flag…" class="search"></div><div class="chips" id="tabs">' +
     Object.keys(groups)
       .map((k) => '<button type="button" class="chip' + (k === "All" ? " on" : "") + '" data-k="' + k + '">' + k + " <i>" + l.filter(groups[k]).length + "</i></button>")
       .join("") +
@@ -368,8 +368,8 @@ function dashboard() {
               "</small>" +
               (c.feedback ? '<p class="feedback">“' + esc(c.feedback) + "”</p>" : "") +
               '<div class="row">' +
-              link("edit/" + c.id, ["draft", "Changes requested"].includes(c.status) ? "Continue editing →" : "Open →", "link") +
-              '<button type="button" class="ghost" data-dup="' + c.id + '">Duplicate</button></div></article>',
+              link("edit/" + c.id, ["draft", "Changes requested"].includes(c.status) ? "Keep cooking →" : "Peek inside →", "link") +
+              '<button type="button" class="ghost" data-dup="' + c.id + '">👯 Clone</button></div></article>',
           )
           .join("")
       : l.length
@@ -398,14 +398,14 @@ function dashboard() {
 async function leaders() {
   if (!info.open) {
     main.innerHTML =
-      '<span class="stamp">Under wraps</span><h2>Leaderboard locked.</h2><p>Keep building. Every eligible submission counts from day one.</p><h3>27 December 2026 · 12 AM IST</h3><div id="timer"></div>';
+      '<span class="stamp">Under wraps 🤫</span><h2>Leaderboard locked.</h2><p>Keep building. Every eligible submission counts from day one.</p><h3>27 December 2026 · 12 AM IST</h3><div id="timer"></div>';
     countdown($("#timer"));
     return;
   }
   const { list } = await api("leaders");
   const mine = list.findIndex((u) => u.mine);
   main.innerHTML =
-    '<span class="stamp">Live</span><h2>Flag makers</h2><p>Ranked by submissions, then approvals, then category count.' +
+    '<span class="stamp">Live 🔴</span><h2>Flag makers</h2><p>Ranked by submissions, then approvals, then category count.' +
     (mine >= 0 ? " You’re <b>#" + (mine + 1) + "</b> of " + list.length + "." : "") +
     "</p>" +
     (list.length >= 3
@@ -738,12 +738,12 @@ async function admin() {
     sort = "updated";
   const statuses = ["All", ...new Set(list.map((c) => c.status))];
   main.innerHTML =
-    '<span class="stamp">Organisers</span><h2>Review desk</h2>' +
+    '<span class="stamp">Organisers only 🕵️</span><h2>Review desk</h2>' +
     cards([
-      [people.length, "Creators"],
-      [list.filter((c) => counted.includes(c.status)).length, "Eligible"],
-      [list.filter((c) => c.status === "Submitted").length, "Awaiting review"],
-      [list.filter((c) => ["Approved", "Selected"].includes(c.status)).length, "Approved"],
+      [people.length, "🧑‍💻 Creators"],
+      [list.filter((c) => counted.includes(c.status)).length, "✅ Eligible"],
+      [list.filter((c) => c.status === "Submitted").length, "👀 Awaiting review"],
+      [list.filter((c) => ["Approved", "Selected"].includes(c.status)).length, "🏆 Approved"],
     ]) +
     '<div class="row"><h3>Submissions</h3><div class="actions">' + action("csv", "⇩ Export CSV", "ghost") + "</div></div>" +
     '<div class="toolbar"><input id="filter" type="search" placeholder="Search title, creator, category…" class="search"><select id="cat"><option value="">All categories</option>' +
@@ -821,7 +821,7 @@ function profile(welcome) {
     return;
   }
   main.innerHTML =
-    '<span class="stamp">Profile</span><h2>' + identity(u) + "</h2>" +
+    '<span class="stamp">That’s you 👋</span><h2>' + identity(u) + "</h2>" +
     '<div class="two">' +
     panel(
       "Account",
