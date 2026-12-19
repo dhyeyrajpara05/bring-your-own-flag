@@ -1,4 +1,5 @@
 import { categories, levels, scopes, reviews, opens } from "./config.js";
+import { confetti, sparkle, countUp, stagger, reveal, loading, ask, stamp, tilt } from "./fx.js";
 const $ = (s, root = document) => root.querySelector(s),
   $$ = (s, root = document) => [...root.querySelectorAll(s)],
   main = $("main"),
@@ -61,9 +62,18 @@ function notify(s, kind = "error") {
   clearTimeout(toast);
   const el = $("aside");
   el.hidden = false;
-  el.className = kind;
-  el.textContent = s;
-  toast = setTimeout(() => (el.hidden = true), 5200);
+  el.className = "";
+  void el.offsetWidth;
+  el.className = kind + " show";
+  el.innerHTML = '<span class="ico"></span><span class="msg"></span><i class="timer"></i>';
+  $(".ico", el).textContent = kind === "ok" ? "✓" : "!";
+  $(".msg", el).textContent = s;
+  el.onclick = () => hide();
+  const hide = () => {
+    el.classList.add("leave");
+    toast = setTimeout(() => (el.hidden = true), 260);
+  };
+  toast = setTimeout(hide, 5200);
 }
 async function api(action, data = {}) {
   const r = await fetch("/api/byof", {
@@ -103,14 +113,23 @@ const cards = (items) =>
     .join("") +
   "</div>";
 function countdown(el) {
+  const parts = (s) => [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
+  let shown;
   const tick = () => {
-    const s = Math.max(0, Math.ceil((Date.parse(opens) - Date.now()) / 1000));
-    el.innerHTML = cards([
-      [Math.floor(s / 86400), "days"],
-      [Math.floor(s / 3600) % 24, "hours"],
-      [Math.floor(s / 60) % 60, "mins"],
-      [s % 60, "secs"],
-    ]);
+    const s = Math.max(0, Math.ceil((Date.parse(opens) - Date.now()) / 1000)),
+      v = parts(s);
+    if (!shown) {
+      el.innerHTML = cards(v.map((n, i) => [i ? String(n).padStart(2, "0") : n, ["days", "hours", "mins", "secs"][i]]));
+      el.classList.add("clock");
+    } else
+      $$(".num", el).forEach((b, i) => {
+        if (shown[i] === v[i]) return;
+        b.textContent = String(v[i]).padStart(2, "0");
+        b.classList.remove("flip");
+        void b.offsetWidth;
+        b.classList.add("flip");
+      });
+    shown = v;
     return s;
   };
   tick();
@@ -176,10 +195,10 @@ const randomAlias = () =>
 /* ---------- pages ---------- */
 function home() {
   main.innerHTML =
-    '<div class="hero"><div><span class="stamp">CTF challenge development competition</span><h1>Bring your<br>own flag</h1><h3>Build a challenge.<br><em>Solve someone else’s.</em></h3><div class="actions">' +
+    '<div class="hero"><div><span class="stamp">CTF challenge development competition</span><h1><span>Bring your</span><span>own flag</span></h1><h3>Build a challenge.<br><em>Solve someone else’s.</em></h3><div class="actions">' +
     (me ? btn("dashboard", "Dashboard →") : btn("register", "I’m in →")) +
     link("guide", "How does this work?", "link") +
-    '</div></div><img src="/flag.svg" alt="A cartoon glove waving the red BYOF flag"></div>' +
+    '</div></div><div class="flagwrap"><img src="/flag.svg" alt="A cartoon glove waving the red BYOF flag"><i class="orbit o1">✦</i><i class="orbit o2">✸</i><i class="orbit o3">✦</i></div></div>' +
     cards([
       [info.creators, "🧑‍💻 Troublemakers"],
       [info.total, "🚩 Flags planted"],
@@ -265,6 +284,7 @@ function auth(page, secret) {
       f.elements.alias.disabled = !n || f.elements.mode.value !== "alias";
       f.children[0].hidden = !!n;
       f.children[1].hidden = !n;
+      stagger([f.children[n ? 1 : 0]], 0);
       $$(".dots li").forEach((li, i) => li.classList.toggle("on", i <= n));
       $("h3").textContent = n ? "02 / Pick your public identity" : "01 / Establish an alibi";
       $("form .actions button").textContent = n ? "Let me in 🚪" : "Next: pick a disguise 🥸";
@@ -278,7 +298,10 @@ function auth(page, secret) {
       f.elements.alias.required = on;
       f.elements.alias.disabled = !on;
     };
-    click("random", () => (f.elements.alias.value = randomAlias()));
+    click("random", () => {
+      f.elements.alias.value = randomAlias();
+      sparkle(f.elements.alias, 14);
+    });
   }
   f.onsubmit = handle(async () => {
     const b = formData(f);
@@ -374,7 +397,9 @@ function dashboard() {
           .join("")
       : l.length
         ? "<p>Nothing matches that filter.</p>"
-        : '<div class="empty"><p>No flags? That’s a suspicious amount of peace and quiet.</p>' + btn("new", "Make your first challenge →") + "</div>";
+        : '<div class="empty"><div class="empty-flag">🏳️</div><p>No flags? That’s a suspicious amount of peace and quiet.</p>' + btn("new", "Make your first challenge →") + "</div>";
+    stagger($$("#list > *"));
+    tilt($("#list"));
     $$("[data-dup]").forEach(
       (b) =>
         (b.onclick = handle(async () => {
@@ -398,7 +423,7 @@ function dashboard() {
 async function leaders() {
   if (!info.open) {
     main.innerHTML =
-      '<span class="stamp">Under wraps 🤫</span><h2>Leaderboard locked.</h2><p>Keep building. Every eligible submission counts from day one.</p><h3>27 December 2026 · 12 AM IST</h3><div id="timer"></div>';
+      '<span class="stamp">Under wraps 🤫</span><h2>Leaderboard locked. <span class="lock" aria-hidden="true">🔒</span></h2><p>Keep building. Every eligible submission counts from day one.</p><h3>27 December 2026 · 12 AM IST</h3><div id="timer"></div>';
     countdown($("#timer"));
     return;
   }
@@ -413,7 +438,7 @@ async function leaders() {
         [1, 0, 2]
           .map((i) => {
             const u = list[i];
-            return '<div class="p' + (i + 1) + (u.mine ? " mine" : "") + '">' + pic(u, "big") + "<b>" + esc(u.name) + '</b><small>' + u.total + " sent · " + u.approved + ' ok’d</small><div class="block">' + (i + 1) + "</div></div>";
+            return '<div class="p' + (i + 1) + (u.mine ? " mine" : "") + '">' + (i === 0 ? '<span class="crown">👑</span>' : "") + pic(u, "big") + "<b>" + esc(u.name) + '</b><small>' + u.total + " sent · " + u.approved + ' ok’d</small><div class="block">' + (i + 1) + "</div></div>";
           })
           .join("") +
         "</div>"
@@ -427,6 +452,7 @@ async function leaders() {
           )
           .join("")
       : "<p>No eligible submissions yet. Be the first.</p>");
+  if (list.length >= 3) setTimeout(() => sparkle($(".podium .p1 .pic"), 30), 900);
 }
 
 async function history(id) {
@@ -463,11 +489,11 @@ async function editor(id, review) {
   function bindFiles() {
     c.files.forEach((x, i) => {
       click("file" + i, async () => {
-        if (confirm("Untrusted attachment. Save only. Do not open on your main computer.")) location.href = (await api("download", { id, file: x.id })).url;
+        if (await ask("This is an untrusted attachment. Save it only, and don’t open it on your main computer.", { yes: "Download", icon: "🧪" })) location.href = (await api("download", { id, file: x.id })).url;
       });
       if ($("#drop" + i))
         click("drop" + i, async () => {
-          if (!confirm("Remove " + x.filename + "?")) return;
+          if (!(await ask("Remove " + x.filename + "?", { yes: "Remove", danger: true, icon: "🗑️" }))) return;
           await api("remove", { id, file: x.id });
           await refresh();
         });
@@ -519,8 +545,10 @@ async function editor(id, review) {
       };
       counters(f);
       f.onsubmit = handle(async (e) => {
+        const verdict = formData(e.target).status;
         await api("review", { id, revision: c.revision, ...formData(e.target) });
-        notify("Review saved.", "ok");
+        if (["Approved", "Selected"].includes(verdict)) stamp(verdict + "!", "Nice find. The creator will see it on their dashboard.");
+        else notify("Review saved: " + verdict + ".", "ok");
         location.hash = "admin";
       });
     }
@@ -582,13 +610,19 @@ async function editor(id, review) {
     ];
   }
   function show(n) {
+    const back = n < step;
     step = n;
     sections.forEach((s, i) => (s.hidden = i !== n));
+    sections[n].classList.remove("from-left", "from-right");
+    void sections[n].offsetWidth;
+    sections[n].classList.add(back ? "from-left" : "from-right");
+    $(".stepper").style.setProperty("--p", n / 3);
     $("h3").textContent = "0" + (n + 1) + " / " + titles[n];
     $$(".stepper li").forEach((li, i) => (li.className = i < n ? "done" : i === n ? "on" : ""));
     $("#prev").hidden = !n;
     $("#next").textContent = n === 3 ? (editing ? "Resubmit →" : "Release the chaos →") : "Next →";
     if (n === 3) {
+      setTimeout(() => stagger($$("#checks li"), 90), 50);
       const b = data();
       const player = c.files.filter((x) => x.scope === "Player");
       $("#summary").innerHTML =
@@ -625,7 +659,9 @@ async function editor(id, review) {
     if (e.target.name === "flag") {
       const v = e.target.value;
       $("#flagHint").textContent = !v ? "" : flagOk(v) ? "✓ Looks good" : "Format: " + info.prefix + "{letters_digits_or_symbols} — no spaces or braces inside.";
-      $("#flagHint").className = v && flagOk(v) ? "ok" : "warn";
+      const good = v && flagOk(v);
+      if (good && $("#flagHint").className !== "ok") sparkle(e.target, 20);
+      $("#flagHint").className = good ? "ok" : "warn";
     }
   };
   f.onchange = () => {
@@ -703,7 +739,7 @@ async function editor(id, review) {
     };
   }
   click("withdraw", async () => {
-    if (!busy && confirm("Withdraw permanently? This can’t be undone.")) {
+    if (!busy && (await ask("Withdraw this challenge for good? This can’t be undone.", { yes: "Withdraw", danger: true, icon: "🪦" }))) {
       await pending;
       await api("withdraw", { id, revision: c.revision });
       notify("Challenge withdrawn.", "ok");
@@ -816,8 +852,9 @@ function profile(welcome) {
     main.innerHTML = panel(
       "You’re in, " + identity(u) + ".",
       '<div class="center">' + pic(u, "huge") + '<p><span class="tag">Flag intern</span></p><p>Congratulations. You’re officially someone else’s problem.</p>' + btn("new", "Build your first challenge →") + "<p>" + link("guide", "Read the guide first", "link") + "</p></div>",
-      "narrow",
+      "narrow celebrate",
     );
+    setTimeout(() => confetti(140), 250);
     return;
   }
   main.innerHTML =
@@ -856,7 +893,10 @@ function profile(welcome) {
     idf.elements.alias.required = on;
   };
   idf.onchange();
-  click("random", () => (idf.elements.alias.value = randomAlias()));
+  click("random", () => {
+    idf.elements.alias.value = randomAlias();
+    sparkle(idf.elements.alias, 14);
+  });
   idf.onsubmit = handle(async () => {
     const b = formData(idf);
     await api("identity", { alias: b.mode === "alias" ? b.alias : "" });
@@ -875,7 +915,23 @@ function profile(welcome) {
 
 /* ---------- router ---------- */
 async function route() {
+  loading(true);
+  try {
+    await render();
+  } finally {
+    loading(false);
+  }
+  polish();
+}
+function polish() {
+  countUp(main);
+  reveal(main);
+  tilt(main);
+  stagger($$(":scope > .metrics > div, :scope > .hero, :scope > .row, :scope > .actions, :scope > .panel", main), 60);
+}
+async function render() {
   clearInterval(clock);
+  if ($("aside").classList.contains("error")) $("aside").hidden = true;
   let [page, id] = location.hash.slice(1).split("/");
   await pending;
   try {
@@ -914,9 +970,10 @@ async function route() {
   if (page === "delivered") {
     main.innerHTML = panel(
       "Flag delivered! 🚩",
-      "<p>Somewhere, a future participant just felt a disturbance in the force. Organisers will review it soon — you can track its status on your dashboard.</p><small>" + esc(id) + '</small><div class="actions">' + btn("new", "Submit another") + link("dashboard", "My challenges", "link") + "</div>",
+      '<div class="sent-stamp" aria-hidden="true">Submitted</div><p>Somewhere, a future participant just felt a disturbance in the force. Organisers will review it soon — you can track its status on your dashboard.</p><small>' + esc(id) + '</small><div class="actions">' + btn("new", "Submit another") + link("dashboard", "My challenges", "link") + "</div>",
       "narrow celebrate",
     );
+    setTimeout(() => confetti(180), 350);
     return;
   }
   if (page === "edit" || page === "review") return editor(id, page === "review");
