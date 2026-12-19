@@ -32,7 +32,18 @@ Run npm test for database-backed access, uniqueness, recovery, ranking and signi
 - Submitted, Under review, Approved and Selected count. Rank by submissions, approvals including selections, then unique categories. Drafts, rejected, withdrawn, duplicates and change requests are excluded. Reviewers can send feedback and request attachment edits.
 - There is no per-creator total challenge cap. Short-term request limits apply. The default per-file limit is 100 MiB. Files are never unpacked, executed, previewed or scanned. Treat even downloaded files as untrusted and inspect only in a disposable isolated environment. Removal hides an attachment from the entry. Configure an event retention policy for stored objects, old revisions and database backups.
 
-## Deploy on Vercel
+## Deploy on Vercel (all-Vercel setup)
+
+The simplest production setup keeps everything in your Vercel account:
+
+1. Import the repository (framework: Other, Node 24).
+2. Database: add **Neon** from the Vercel Marketplace and connect it to the project. It sets `DATABASE_URL`. Run `schema.sql` once against `DATABASE_URL_UNPOOLED`; it also sets the role's default `search_path`, so the pooled URL works without startup options.
+3. Files: create a **private** Vercel Blob store (`vercel blob create-store byof-files --access private`) and connect it to the project. It sets `BLOB_READ_WRITE_TOKEN`. Uploads use 10-minute presigned PUT URLs bound to the exact size and path, are write-once, and are verified server-side by size and SHA-256. Downloads use one-minute presigned GET URLs that force an attachment.
+4. Set `APP_ORIGIN`, `DEAKIN_DOMAINS`, and later `ADMIN_IDS`. For password-reset email, add Resend (also in the Marketplace) and set `RESEND_API_KEY` and `MAIL_FROM`.
+
+The AWS S3 instructions below still work if `BLOB_READ_WRITE_TOKEN` is not set.
+
+## Deploy on Vercel with AWS S3
 
 1. Import the repository at its root, using Other as the framework. vercel.json builds public and the Node API lives at /api/byof. Use Node 24. Only public is static. Never put credentials or event data there.
 2. Create a PostgreSQL database. Run schema.sql once as the application database owner. Use a TLS connection supporting the startup option search_path=byof. Do not expose this schema through public data APIs. Use a separate database for previews.

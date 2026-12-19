@@ -421,7 +421,6 @@ export default async function handler(req, res) {
     pool ??= new pg.Pool({
       connectionString: env.DATABASE_URL,
       max: 3,
-      options: "-c search_path=byof",
       idleTimeoutMillis: 5000,
     });
     const b = req.body;

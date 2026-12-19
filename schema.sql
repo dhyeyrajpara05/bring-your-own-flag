@@ -1,5 +1,7 @@
 create schema if not exists byof;
 set search_path to byof;
+-- Make byof the default schema for this role so pooled connections (e.g. Neon) need no startup options.
+alter role current_user set search_path = byof, public;
 create table if not exists creators (
  id uuid primary key, realname text not null, deakin text unique not null, personal text unique not null,
  alias text, avatar text, password text not null, created timestamptz default now(),

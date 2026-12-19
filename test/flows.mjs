@@ -145,3 +145,10 @@ test("Upload signatures require checksums, sizes and write-once headers", async 
     /^attachment/,
   );
 });
+test("Blob object paths are scoped per file and sanitised", async () => {
+  const { blobPath } = await import("../lib/storage.js");
+  assert.equal(
+    blobPath({ id: "abc", filename: "../evil name?.txt" }),
+    "byof/abc/.._evil_name_.txt",
+  );
+});
