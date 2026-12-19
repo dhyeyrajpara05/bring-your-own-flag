@@ -1,0 +1,23 @@
+{
+  "name": "byof",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.mjs",
+    "dev": "node dev.mjs",
+    "build": "node build.mjs && node --check api/byof.js && node --check public/app.js"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@fontsource/anton": "5.3.1",
+    "@fontsource/space-grotesk": "5.3.1",
+    "aws4fetch": "1.0.20",
+    "pg": "8.23.1",
+    "pngjs": "7.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}
