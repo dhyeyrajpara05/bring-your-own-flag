@@ -922,7 +922,7 @@ async function route() {
   } finally {
     loading(false);
   }
-  polish();
+  if (booted) polish();
 }
 function polish() {
   countUp(main);
@@ -935,12 +935,10 @@ async function render() {
   if ($("aside").classList.contains("error")) $("aside").hidden = true;
   let [page, id] = location.hash.slice(1).split("/");
   await pending;
-  try {
-    info = await api("info");
-    me = await api("me");
-  } catch {
-    me = null;
-  }
+  // fetch both at once instead of one after the other
+  const [i, m] = await Promise.allSettled([api("info"), api("me")]);
+  if (i.status === "fulfilled") info = i.value;
+  me = i.status === "fulfilled" && m.status === "fulfilled" ? m.value : null;
   const navLink = (p, label, cls = "") => link(p, label, (p === (page || "home") ? "active " : "") + cls);
   nav.innerHTML = me
     ? navLink("dashboard", "Dashboard") + navLink("guide", "Guide") + navLink("leaders", "Leaderboard") + (me.admin ? navLink("admin", "Review") : "") + navLink("profile", pic(me.user, "tiny") + " " + identity(me.user), "who") + link("logout", "Sign out")
@@ -989,10 +987,25 @@ async function render() {
   if (page === "welcome" || page === "profile") return profile(page === "welcome");
   dashboard();
 }
+const bootStart = performance.now();
+let booted = false;
+function unboot() {
+  if (booted) return;
+  booted = true;
+  // keep the intro on screen for a beat so it never just flashes
+  setTimeout(() => {
+    $("#boot")?.classList.add("done");
+    document.body.classList.remove("booting");
+    setTimeout(() => $("#boot")?.remove(), 700);
+    polish();
+  }, Math.max(0, 650 - (performance.now() - bootStart)));
+}
 function start() {
-  route().catch((e) => {
-    main.innerHTML = panel("Something went sideways", "<p>" + esc(e.message) + "</p><p>" + link("dashboard", "Back to dashboard", "link") + "</p>", "narrow");
-  });
+  route()
+    .catch((e) => {
+      main.innerHTML = panel("Something went sideways", "<p>" + esc(e.message) + "</p><p>" + link("dashboard", "Back to dashboard", "link") + "</p>", "narrow");
+    })
+    .finally(unboot);
 }
 $("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", document.body.classList.toggle("menu"));
 /* a lime blob slides under the nav link you point at, then back to the active one */

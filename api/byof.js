@@ -21,18 +21,11 @@ import { object } from "../lib/storage.js";
 const env = process.env;
 let pool, ready;
 // Create the byof schema on first use, so a fresh database needs no manual step.
-// Every statement in schema.sql is idempotent. Runs once per cold start, on a
-// direct (unpooled) connection, before the pool opens.
+// Every statement in schema.sql is idempotent; it only runs when tables are missing.
+// Cheap check first: only run schema.sql when the tables are missing.
 const setup = async () => {
-  const client = new pg.Client({
-    connectionString: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL,
-  });
-  await client.connect();
-  try {
-    await client.query(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
-  } finally {
-    await client.end();
-  }
+  const { rows } = await pool.query("select to_regclass('byof.history') as t");
+  if (!rows[0].t) await pool.query(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
 };
 const clean = (s, max = 200) => {
   check(
@@ -433,19 +426,19 @@ export default async function handler(req, res) {
       403,
     );
     if (!env.DATABASE_URL) throw Error("Missing database");
-    ready ??= setup().catch((e) => {
-      ready = null;
-      throw e;
-    });
-    await ready;
     // Prefer Neon's direct connection with search_path set at startup, so
     // queries never land on a pooled session that predates the role default.
     pool ??= new pg.Pool({
       connectionString: env.DATABASE_URL_UNPOOLED || env.DATABASE_URL,
       ...(env.DATABASE_URL_UNPOOLED && { options: "-c search_path=byof,public" }),
       max: 3,
-      idleTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
     });
+    ready ??= setup().catch((e) => {
+      ready = null;
+      throw e;
+    });
+    await ready;
     const b = req.body;
     const session =
       req.headers.cookie?.match(/(?:^|; )byof=([a-f0-9]{64})/)?.[1] || "";

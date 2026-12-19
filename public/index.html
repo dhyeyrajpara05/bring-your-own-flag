@@ -7,10 +7,33 @@
     <meta name="theme-color" content="#10100f" />
     <link rel="icon" href="/flag.svg" type="image/svg+xml" />
     <title>BYOF • Bring Your Own Flag</title>
+    <link rel="preload" href="/anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/space.woff2" as="font" type="font/woff2" crossorigin />
     <link href="/style.css" rel="stylesheet" />
+    <link rel="modulepreload" href="/config.js" />
+    <link rel="modulepreload" href="/fx.js" />
+    <link rel="modulepreload" href="/robot.js" />
     <script type="module" src="/app.js"></script>
   </head>
-  <body>
+  <body class="booting">
+    <div id="boot" aria-label="Loading BYOF" role="status">
+      <div class="boot-stage">
+        <div class="boot-flag"><img src="/flag.svg" alt="" width="220" height="211" /></div>
+        <div class="boot-word" aria-hidden="true"><b>B</b><b>Y</b><b>O</b><b>F</b><b class="star">✦</b></div>
+        <div class="boot-term" aria-hidden="true">
+          <span>&gt;</span>
+          <div class="boot-lines">
+            <i>warming up the flag forge…</i>
+            <i>hiding clues in plain sight…</i>
+            <i>bribing the reviewers with chai…</i>
+            <i>waking up Byte the robot…</i>
+            <i>planting flags…</i>
+            <i>warming up the flag forge…</i>
+          </div>
+        </div>
+        <div class="boot-bar"><i></i></div>
+      </div>
+    </div>
     <header>
       <a class="logo" href="#home">BYOF<span>✦</span></a>
       <button type="button" id="menu" class="ghost" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>
