@@ -71,6 +71,13 @@ export function service(
     );
     return secret;
   }
+  // Remove a challenge with its history and attachment records. Uploaded objects
+  // stay in storage but are no longer reachable from the app.
+  async function purge(cid) {
+    await rows("delete from history where challenge=$1", [cid]);
+    await rows("delete from files where challenge=$1", [cid]);
+    await rows("delete from challenges where id=$1", [cid]);
+  }
   async function settings() {
     const cfg = structuredClone(defaults);
     for (const r of await rows("select key,value from settings")) cfg[r.key] = r.value;
@@ -319,10 +326,7 @@ export function service(
       check(c, "Challenge not found.");
       if (a === "purge") {
         check(b.confirm === c.id, "Confirm the deletion.");
-        await rows("update files set removed=true where challenge=$1", [c.id]);
-        await rows("delete from history where challenge=$1", [c.id]);
-        await rows("delete from files where challenge=$1", [c.id]);
-        await rows("delete from challenges where id=$1", [c.id]);
+        await purge(c.id);
         await audit("delete challenge " + c.id + " " + JSON.stringify(c.data?.title ?? ""));
         return {};
       }
@@ -386,6 +390,25 @@ export function service(
         JSON.stringify(copy),
       ]);
       return { id: cid };
+    }
+    if (a === "delete") {
+      check(c.owner === id, "Only the creator can delete this.", 403);
+      check(c.status !== "Selected", "This challenge was selected for the event. Ask an organiser to remove it.", 403);
+      check(b.confirm === c.id, "Confirm the deletion.");
+      await purge(c.id);
+      await rows("insert into history(challenge,actor,action) values(null,$1,$2)", [id, "creator deleted " + c.id + " " + JSON.stringify(c.data?.title ?? "")]);
+      return {};
+    }
+    if (a === "reopen") {
+      check(c.owner === id, "Only the creator can edit this.", 403);
+      check(c.status !== "Selected", "This challenge was selected for the event. Ask an organiser for changes.", 403);
+      check(!["draft", "Changes requested"].includes(c.status), "This challenge is already editable.");
+      const changed = await one(
+        "with changed as (update challenges set status='draft',revision=revision+1,updated=now() where id=$1 and revision=$2 returning revision), audit as (insert into history(challenge,actor,action,previous) select $1,$3,'Reopened by creator',$4 from changed) select revision from changed",
+        [c.id, b.revision, id, JSON.stringify(c)],
+      );
+      check(changed, "This entry changed. Reopen it to continue.", 409);
+      return changed;
     }
     if (a === "download") {
       const f = files.find((x) => x.id === b.file);

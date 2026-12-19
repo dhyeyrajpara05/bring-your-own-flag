@@ -191,3 +191,33 @@ test("Organiser control room: board, submissions, roles, force edit, purge", asy
   await call("setting", { key: "submissions", value: true });
   await call("setting", { key: "board", value: "auto" });
 });
+test("Creators can reopen and delete their own posted challenges", async () => {
+  await call("login", { ...alice, password: "another-one-1" });
+  const { id } = await call("new");
+  const data = { title: "Mine", flag: "BYOF{mine}", description: "p", solution: "s", category: "Web", level: "Easy", tested: "on" };
+  await call("save", { id, revision: 1, submit: true, data });
+  await call("login", bob);
+  await call("review", { id, revision: 2, status: "Approved", feedback: "" });
+  await call("login", { ...alice, password: "another-one-1" });
+  await assert.rejects(call("save", { id, revision: 3, data }), { status: 403 });
+  await call("reopen", { id, revision: 3 });
+  assert.equal((await call("get", { id })).status, "draft");
+  await call("save", { id, revision: 4, submit: true, data: { ...data, title: "Mine v2" } });
+  const posted = await call("get", { id });
+  assert.equal(posted.status, "Submitted");
+  assert.equal(posted.data.title, "Mine v2");
+  // someone else can't delete it, and selected entries are locked
+  await call("login", bob);
+  await assert.rejects(call("delete", { id, confirm: id }), { status: 403 });
+  await call("review", { id, revision: posted.revision, status: "Selected", feedback: "" });
+  await call("login", { ...alice, password: "another-one-1" });
+  await assert.rejects(call("delete", { id, confirm: id }), { status: 403 });
+  await assert.rejects(call("reopen", { id, revision: posted.revision + 1 }), { status: 403 });
+  await call("login", bob);
+  const sel = await call("get", { id });
+  await call("force", { id, revision: sel.revision, status: "Approved" });
+  await call("login", { ...alice, password: "another-one-1" });
+  await assert.rejects(call("delete", { id }), { status: 400 });
+  await call("delete", { id, confirm: id });
+  await assert.rejects(call("get", { id }), { status: 403 });
+});

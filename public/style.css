@@ -2768,3 +2768,16 @@ body.booting .bot-zone * {
     display: flex;
   }
 }
+.orgbar {
+  padding: 12px 14px;
+  border: 2px dashed var(--red);
+  border-radius: 12px;
+}
+.orgbar small {
+  width: 100%;
+  font-weight: bold;
+  color: var(--red);
+}
+.card .acts .danger {
+  padding: 8px 10px;
+}

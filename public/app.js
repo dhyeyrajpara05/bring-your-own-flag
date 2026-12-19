@@ -396,7 +396,9 @@ function dashboard() {
               (c.feedback ? '<p class="feedback">“' + esc(c.feedback) + "”</p>" : "") +
               '<div class="row">' +
               link("edit/" + c.id, ["draft", "Changes requested"].includes(c.status) ? "Keep cooking →" : "Peek inside →", "link") +
-              '<button type="button" class="ghost" data-dup="' + c.id + '">👯 Clone</button></div></article>',
+              '<span class="acts"><button type="button" class="ghost" data-dup="' + c.id + '">👯 Clone</button>' +
+              (c.status === "Selected" ? "" : '<button type="button" class="ghost danger" data-del="' + c.id + '" data-t="' + esc(c.title || "Untitled draft") + '" aria-label="Delete">🗑️</button>') +
+              "</span></div></article>",
           )
           .join("")
       : l.length
@@ -404,6 +406,7 @@ function dashboard() {
         : '<div class="empty"><div class="empty-flag">🏳️</div><p>No flags? That’s a suspicious amount of peace and quiet.</p>' + btn("new", "Make your first challenge →") + "</div>";
     stagger($$("#list > *"));
     tilt($("#list"));
+    $$("#list [data-del]").forEach((b) => (b.onclick = handle(() => removeChallenge(b.dataset.del, b.dataset.t, false))));
     $$("[data-dup]").forEach(
       (b) =>
         (b.onclick = handle(async () => {
@@ -528,6 +531,9 @@ async function editor(id, review) {
             .map(([k, l]) => "<dt>" + l + "</dt><dd>" + (k === "flag" ? "<code>" + esc(d[k]) + "</code>" : "<pre>" + esc(d[k]) + "</pre>") + "</dd>")
             .join("") +
           '</dl><h4>Attachments</h4><div id="files">' + attachments() + '</div><div id="history"></div>' +
+          (review && me.admin
+            ? '<div class="actions orgbar"><small>Organiser tools</small>' + link("control/edit/" + id, "✏️ Edit any field", "btn alt") + action("purge", "🗑️ Delete challenge", "ghost danger") + "</div>"
+            : "") +
           (review && c.status !== "Withdrawn"
             ? '<form class="review"><h4>Your decision</h4><div class="chips" id="quick">' +
               reviews.map((r) => '<button type="button" class="chip' + (r === c.status ? " on" : "") + '" data-r="' + esc(r) + '">' + esc(r) + "</button>").join("") +
@@ -535,7 +541,12 @@ async function editor(id, review) {
               area("feedback", "Feedback for creator", c, "", 4000) +
               '<div class="actions"><button>Save review</button></div></form>'
             : !review && c.owner === me.user.id
-              ? '<div class="actions">' + action("dup", "Duplicate as new draft") + "</div>"
+              ? '<div class="actions">' +
+                (c.status === "Selected"
+                  ? '<p class="callout">🏆 Selected for the event, so it’s locked. Ask an organiser if something needs changing.</p>'
+                  : action("reopen", "✏️ Edit challenge", "") + action("del", "🗑️ Delete", "ghost danger")) +
+                action("dup", "Duplicate as new draft") +
+                "</div>"
               : ""),
       );
     bindFiles();
@@ -544,6 +555,21 @@ async function editor(id, review) {
       click("dup", async () => {
         location.hash = "edit/" + (await api("duplicate", { id })).id;
       });
+    if ($("#reopen"))
+      click("reopen", async () => {
+        const msg =
+          c.status === "Withdrawn"
+            ? "Bring this challenge back as a draft so you can edit and submit it again?"
+            : "Editing moves this challenge back to draft. It stops counting on the leaderboard until you resubmit, and organisers will review it again" +
+              (["Approved"].includes(c.status) ? ", including the approval" : "") +
+              ".";
+        if (!(await ask(msg, { yes: "Edit it", icon: "✏️" }))) return;
+        await api("reopen", { id, revision: c.revision });
+        notify("Back in your kitchen. Make your changes, then resubmit.", "ok");
+        route();
+      });
+    if ($("#del")) click("del", () => removeChallenge(id, d.title, false));
+    if ($("#purge")) click("purge", () => removeChallenge(id, d.title, true));
     if ($("form")) {
       const f = $("form");
       $$("#quick .chip").forEach((x) => x.classList.toggle("on", x.dataset.r === f.elements.status.value));
@@ -594,7 +620,7 @@ async function editor(id, review) {
         action("prev", "← Back") +
         '<button id="next">Next →</button></div></form><div class="row foot">' +
         (editing ? "<span></span>" : action("draft", "Save & exit", "ghost")) +
-        action("withdraw", "Withdraw", "ghost danger") +
+        '<span class="acts">' + action("withdraw", "Withdraw", "ghost danger") + action("del", "🗑️ Delete", "ghost danger") + "</span>" +
         "</div>",
     );
   bindFiles();
@@ -748,6 +774,7 @@ async function editor(id, review) {
       }
     };
   }
+  click("del", () => removeChallenge(id, f.elements.title.value, false));
   click("withdraw", async () => {
     if (!busy && (await ask("Withdraw this challenge for good? This can’t be undone.", { yes: "Withdraw", danger: true, icon: "🪦" }))) {
       await pending;
@@ -1331,4 +1358,20 @@ async function controlEdit(id) {
     notify("Saved. Revision " + r.revision + ".", "ok");
     sparkle(f.querySelector("button"), 18);
   });
+}
+
+
+/* delete a challenge for good: creators delete their own, organisers any */
+async function removeChallenge(id, title, organiser) {
+  const ok = await ask(
+    "Delete “" + (title || "Untitled") + "” for good? Its answers, history and attachments go with it. This can’t be undone.",
+    { yes: "Delete forever", danger: true, icon: "🗑️" },
+  );
+  if (!ok) return;
+  await pending;
+  await api(organiser ? "purge" : "delete", { id, confirm: id });
+  notify("Challenge deleted.", "ok");
+  if (organiser) location.hash = "control/challenges";
+  else if (location.hash === "#dashboard") route();
+  else location.hash = "dashboard";
 }
